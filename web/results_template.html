@@ -57,6 +57,9 @@
   .trk { border-radius: 9px; padding: 8px 9px; border: 1px solid var(--border); background: var(--surface-2); cursor: default; }
   .trk .n { font-weight: 700; font-size: 15px; } .trk .s { font-size: 11.5px; color: var(--text-secondary); }
   .trk.safe { border-color: #1d5a28; background: #142318; } .trk.unsafe { border-color: #5a2222; background: #241516; }
+  .trk.speed { border-color: #5a4a1a; background: #221d12; } .trk { cursor: pointer; }
+  .fail { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid #242528; }
+  .fail .t { font-weight: 700; } code { background: #0b0c0e; border: 1px solid #2c2d31; border-radius: 6px; padding: 2px 7px; font: 12.5px ui-monospace, monospace; }
   .findings li { margin: 0 0 8px; } .findings b { color: var(--text-primary); }
   #tip { position: fixed; pointer-events: none; background: #0b0c0e; border: 1px solid #3a3b40; border-radius: 8px; padding: 7px 10px;
          font-size: 12px; display: none; z-index: 10; font-variant-numeric: tabular-nums; max-width: 340px; }
@@ -136,10 +139,15 @@
   </div>
 
   <div class="card" id="demo">
-    <h2>Demo-safe tracks</h2>
-    <p class="desc">Default system, one lap each. Safe = lap completed, no lane departure, no red light run, ≥ 95 % of the time within
-      the limit. Hover a tile for details.</p>
+    <h2>Safety check: random tracks 1–30 + both real roads</h2>
+    <p class="desc">Default system, one lap each. <b style="color:#3fcf55">✓ safe</b> = lap finished, stayed in its lane, no red light run,
+      ≥ 95 % of the time within the speed limit. <b style="color:#fbb315">✓ safe, speed</b> = also finished in lane with no red light run,
+      but under 95 % within the limit (in every one of these, YOLO missed a speed sign and the robot drove a few seconds at its normal speed
+      until the next sign). <b style="color:#eb6263">✕ failure</b> = a real safety error. Hover a tile for details; click to copy its run command.</p>
     <div class="grid32" id="demo-grid"></div>
+    <h2 style="margin-top:18px">Failure cases to demo</h2>
+    <p class="desc">Each reproduces exactly with the command shown (the default run seed). Open http://127.0.0.1:8050 after starting it.</p>
+    <div id="fail-list"></div>
   </div>
 
   <div class="card" id="findings">
@@ -239,7 +247,7 @@ document.getElementById('kpis').innerHTML = [
   ['Red lights run (with YOLO)', `${K.red_ran_yolo}<small> / ${K.red_n_yolo} runs</small>`, `without YOLO (C1 + C2): ${K.red_ran_noyolo} run`],
   ['YOLO mAP@0.5', `${fmt(K.yolo_sim)}<small> sim</small>`, `${fmt(K.yolo_real)} on the real dataset`],
   ['CNN curvature error (MAE)', `${fmt(K.cnn_k_rand, 3)}<small> 1/m</small>`, `${fmt(K.cnn_k_osm, 3)} 1/m on real roads`],
-  ['Demo-safe tracks', `${K.demo_safe}<small> / ${K.demo_n}</small>`, 'incl. the B 500 real road'],
+  ['Tracks driven safely', `${K.demo_drove_safe}<small> / ${K.demo_n}</small>`, `${K.demo_safe} also ≥ 95 % within the speed limit`],
 ].map(([l, v, s]) => `<div class="kpi"><div class="lab">${l}</div><div class="val">${v}</div><div class="sub">${s}</div></div>`).join('');
 
 const CFG_METRICS = [
@@ -303,12 +311,19 @@ table('cnn-table', [['model', 'CNN'], ['split', 'test set'], ['omega', 'ω RMSE'
       D.cnn, r => r.model.includes('used'));
 function drawYD() { grouped(document.getElementById('yd-chart'), D.yolo_dist_bins, YD.map(y => ({ n: y.n, c: y.c, v: D.yolo_dist[y.n] })), { fmt: v => fmt(v), name: 'recall@0.5 by distance', min: 1, h: 220 }); }
 
-document.getElementById('demo-grid').innerHTML = D.demo.map(d => `<div class="trk ${d.safe ? 'safe' : 'unsafe'}" data-t='${JSON.stringify(d).replace(/'/g, "&#39;")}'>
-  <div class="n">${d.safe ? '✓' : '✕'} ${d.track.replace('osm:', '').replace('_black_forest', ' (DE)').replace('thamarassery_ghat', 'ghat (IN)')}</div>
-  <div class="s">${d.safe ? 'safe' : d.issues.split(';')[0]}</div></div>`).join('');
-document.querySelectorAll('.trk').forEach(n => { const d = JSON.parse(n.dataset.t);
-  n.addEventListener('mousemove', e => showTip(e, `<b>${d.track}</b> · ${d.safe ? 'SAFE' : 'not safe'}<br>lap ${d.lap} s · mean lane error ${d.ect} cm · within limit ${d.comp} %${d.issues ? '<br>' + d.issues : ''}`));
-  n.addEventListener('mouseleave', hideTip); });
+const short = t => t.replace('osm:', '').replace('b500_black_forest', 'B 500 (DE)').replace('thamarassery_ghat', 'ghat (IN)');
+document.getElementById('demo-grid').innerHTML = D.demo.map((d, i) => `<div class="trk ${d.tier}" data-i="${i}">
+  <div class="n">${d.tier === 'unsafe' ? '✕' : '✓'} ${short(d.track)}</div>
+  <div class="s">${d.tier === 'safe' ? 'safe' : d.tier === 'speed' ? 'safe · ' + d.comp + ' % in limit' : 'failure'}</div></div>`).join('');
+document.querySelectorAll('.trk').forEach(n => { const d = D.demo[+n.dataset.i];
+  n.addEventListener('mousemove', e => showTip(e, `<b>${d.track}</b> · lap ${d.lap} s · mean lane error ${d.ect} cm (worst ${d.max_ect})<br>` +
+    (d.problems.length ? d.problems.map(p => '✕ ' + p).join('<br>') + '<br>' : '✓ stayed in lane, no red light run<br>') +
+    (d.speed_note ? `${d.comp} % within the limit: ${d.speed_note}<br>` : `${d.comp} % within the limit<br>`) + `<code>${d.cmd}</code><br><i>click to copy</i>`));
+  n.addEventListener('mouseleave', hideTip);
+  n.addEventListener('click', () => navigator.clipboard && navigator.clipboard.writeText(d.cmd)); });
+const fails = D.demo.filter(d => d.tier === 'unsafe'), sp = D.demo.filter(d => d.tier === 'speed').sort((a, b) => a.comp - b.comp)[0];
+document.getElementById('fail-list').innerHTML = [...fails, ...(sp ? [sp] : [])].map(d => `<div class="fail"><div class="t">${d.tier === 'unsafe' ? '✕' : '✓'} ${short(d.track)}</div>
+  <div>${d.problems.length ? d.problems.join('; ') : 'speed only: ' + d.speed_note}<br><code>${d.cmd}</code></div></div>`).join('');
 
 const c4 = D.configs.find(c => c.key === 'C4 full (scaled)'), c5 = D.configs.find(c => c.key === 'C5 full (curv)');
 document.getElementById('find-list').innerHTML = [

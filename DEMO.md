@@ -193,20 +193,20 @@ both OSM roads. Headlines:
 - **Hardware link:** the same PWM path drives a real motor through `pi/hil_server.py` (`--hil left`). The calibration
   script is ready; it was tested against a simulated motor so far.
 
-## 7. Optional: the one failure case (about 50 s)
+## 7. Error demos (evaluators like these)
 
-Only if you want to show honesty and the limits of generalisation:
-```bash
-python run.py --road osm:thamarassery_ghat --rerun_live
-```
-- Thamarassery ghat road, Kerala: a real winding road the CNN never trained on.
-- At **~42 s**, in a sharp S-bend, the CNN gets the curve direction wrong and drifts **43 cm into the oncoming lane**.
-  It recovers and finishes the road.
-- What to say: "The CNN generalises to the gentler real road (B 500) but not to this S-bend. Its curvature changes
-  3–7× faster than anything in the training tracks. The fix is training data with sharper bends; it's a known model
-  limitation, reported in the results."
+All three reproduce exactly: same command, same moment. Open http://127.0.0.1:8050 and watch the time in the header.
 
-Don't present this one as a success, and don't run it by accident instead of B 500.
+| what goes wrong | command | when | what to point at |
+|---|---|---|---|
+| **CNN mis-steers**: drifts 44 cm out of its lane | `python run.py --track_seed 12 --web` | t ≈ 40 s | Curvature chart: CNN κ̂ vs the true road; lane-position chart leaves the dashed edge |
+| **YOLO misses a red light** and drives through it | `python run.py --track_seed 16 --web` | t ≈ 39 s | Camera: no box on the red light; the decision log shows no "RED LIGHT" event |
+| **Real road the CNN never saw**: drifts 43 cm at an S-bend | `python run.py --road osm:thamarassery_ghat --web` | t ≈ 42 s | Direction panel: CNN path curves the wrong way vs the true lane |
+| **Missed speed sign** (safe, but over the limit) | `python run.py --track_seed 18 --web` | t ≈ 6–8 s | Speed chart: actual above the dashed posted limit; "robot's latched limit: none" |
+
+What to say: the system's weak points are perception. The CNN has seen no sharp S-bends, and YOLO misses some
+signs and lights. Everything after perception (latch, supervisor, PWM, watchdog) does what it's told. With perfect
+labels (C4-GT) no red lights are run. The results dashboard lists all of these per track.
 
 ## 8. Safe tracks (if asked "try another one")
 
