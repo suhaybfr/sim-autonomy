@@ -121,7 +121,8 @@ class Recorder:
             self._static(row, tr, world, frame.shape)
         rr.set_time("sim_time", duration=row["t"])
         # ---- perception
-        ok, jpg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
+        from sim.cnn_viz import draw_cnn          # the CNN's predicted path / road curvature drawn on the road
+        ok, jpg = cv2.imencode(".jpg", draw_cnn(frame, row), [cv2.IMWRITE_JPEG_QUALITY, 75])
         rr.log("perception/camera", rr.EncodedImage(contents=jpg.tobytes(), media_type="image/jpeg"))
         if dets:
             rr.log("perception/camera/yolo", rr.Boxes2D(array=[d["box"] for d in dets], array_format=rr.Box2DFormat.XYXY,

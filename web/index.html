@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>sim-autonomy · live telemetry</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1013; --surface-1: #191919; --surface-2: #202124; --border: #2c2d31;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --text-faint: #6b6b6b;
+    --s-blue: #338ced; --s-orange: #e76624; --s-aqua: #00a888; --s-yellow: #d28e05;
+    --s-magenta: #e24d8b; --s-green: #0aac23; --s-violet: #9887ef; --s-red: #eb6263;
+    --ref: #9c9c9c; --grid: #2a2b2f;
+    --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text-primary);
+         font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-bottom: 1px solid var(--border);
+           background: linear-gradient(90deg, #15171c, #121317); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  .chip { padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border);
+          color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
+  .chip b { color: var(--text-primary); font-weight: 600; }
+  .live { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 8px var(--good); }
+  .dot.off { background: var(--text-faint); box-shadow: none; }
+  .spacer { flex: 1; }
+  button { background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--border); border-radius: 7px;
+           padding: 5px 11px; font: inherit; cursor: pointer; }
+  button:hover { border-color: #4a4b50; }
+  main { padding: 14px 18px 30px; display: grid; gap: 14px; }
+  .row { display: grid; gap: 14px; align-items: start; }
+  .r1 { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+  .r2 { grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1.1fr); }
+  .charts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .r4 { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  @media (max-width: 1250px) { .r1, .r2, .r4 { grid-template-columns: 1fr; } .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .7px; color: var(--text-secondary);
+             margin: 0 0 8px; font-weight: 600; }
+  .card h2 small { text-transform: none; letter-spacing: 0; color: var(--text-faint); font-weight: 400; margin-left: 6px; }
+  .cam img { width: 100%; border-radius: 8px; display: block; background: #000; aspect-ratio: 4 / 3; }
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .tile { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; min-width: 0; }
+  .tile .lab { color: var(--text-secondary); font-size: 11.5px; display: flex; align-items: center; gap: 6px; }
+  .tile .val { font-size: 22px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap;
+               overflow: hidden; text-overflow: ellipsis; }
+  .tile .sub { color: var(--text-secondary); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap;
+               overflow: hidden; text-overflow: ellipsis; }
+  .sw { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+  .state { margin-top: 10px; padding: 9px 11px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+           font-size: 14px; display: flex; gap: 10px; align-items: center; }
+  .state .icon { font-size: 18px; }
+  canvas { width: 100%; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 6px; color: var(--text-secondary); font-size: 11.5px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend b { color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; min-width: 42px; }
+  .lg-line { width: 14px; height: 0; border-top: 2px solid; display: inline-block; }
+  .lg-dash { width: 14px; height: 0; border-top: 2px dashed; display: inline-block; }
+  .lg-dot { width: 14px; height: 0; border-top: 3px dotted; display: inline-block; }
+  .imgs { display: grid; gap: 10px; }
+  .imgs img { width: 100%; border-radius: 8px; display: block; background: #000; image-rendering: pixelated; }
+  .note { color: var(--text-faint); font-size: 11.5px; margin-top: 6px; }
+  .events { font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 260px; overflow: auto; }
+  .events div { padding: 2px 0; border-bottom: 1px solid #222; color: var(--text-primary); }
+  .events span { color: var(--text-secondary); display: inline-block; width: 64px; }
+  #tip { position: fixed; pointer-events: none; background: #0b0c0e; border: 1px solid #3a3b40; border-radius: 8px;
+         padding: 7px 9px; font-size: 12px; display: none; z-index: 10; font-variant-numeric: tabular-nums; }
+  #tip div { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  kbd { background: var(--surface-2); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px;
+        padding: 0 5px; font: 11.5px ui-monospace, monospace; }
+  table.mini { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  table.mini td { padding: 3px 4px; border-bottom: 1px solid #242528; }
+  table.mini td:first-child { color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<header>
+  <h1>sim-autonomy · live telemetry</h1>
+  <span class="chip" id="mode">…</span>
+  <span class="chip" id="track">…</span>
+  <span class="chip live"><span class="dot" id="dot"></span><b id="status">connecting</b></span>
+  <span class="chip">sim time <b id="time">–</b></span>
+  <span class="chip" id="keyhint" style="display:none"><kbd>W</kbd> <kbd>S</kbd> <kbd>Space</kbd> throttle (here or in the window)</span>
+  <span class="spacer"></span>
+  <button id="freeze">Freeze charts</button>
+</header>
+
+<main>
+  <div class="row r1">
+    <div class="card cam">
+      <h2>Camera <small>orange boxes = YOLO · blue ribbon = CNN steering path · aqua dots = CNN road curvature · dashed line = CNN input strip</small></h2>
+      <img id="cam" src="/cam.mjpg" alt="camera">
+    </div>
+    <div class="card">
+      <h2>Now</h2>
+      <div class="tiles">
+        <div class="tile"><div class="lab"><i class="sw" style="background:var(--s-violet)"></i>Speed (actual)</div>
+          <div class="val" id="t-speed">–</div><div class="sub" id="t-speed2">–</div></div>
+        <div class="tile"><div class="lab"><i class="sw" style="background:var(--s-yellow)"></i><span id="t-req-lab">Driver request</span></div>
+          <div class="val" id="t-req">–</div><div class="sub" id="t-req2">–</div></div>
+        <div class="tile"><div class="lab"><i class="sw" style="background:var(--ref)"></i>Posted limit (truth)</div>
+          <div class="val" id="t-limit">–</div><div class="sub" id="t-limit2">–</div></div>
+        <div class="tile"><div class="lab"><i class="sw" style="background:var(--s-blue)"></i>CNN turn command ω</div>
+          <div class="val" id="t-omega">–</div><div class="sub" id="t-omega2">–</div></div>
+        <div class="tile"><div class="lab"><i class="sw" style="background:var(--s-aqua)"></i>CNN road curvature κ̂</div>
+          <div class="val" id="t-kappa">–</div><div class="sub" id="t-kappa2">–</div></div>
+        <div class="tile"><div class="lab"><i class="sw" style="background:var(--s-violet)"></i>Actual turn rate</div>
+          <div class="val" id="t-oact">–</div><div class="sub" id="t-oact2">–</div></div>
+        <div class="tile"><div class="lab"><i class="sw" style="background:var(--s-violet)"></i>Lane offset</div>
+          <div class="val" id="t-ect">–</div><div class="sub" id="t-ect2">–</div></div>
+        <div class="tile"><div class="lab">Heading error vs lane</div>
+          <div class="val" id="t-epsi">–</div><div class="sub" id="t-epsi2">truth, for evaluation only</div></div>
+        <div class="tile"><div class="lab">Wheel PWM duty</div>
+          <div class="val" id="t-duty">–</div><div class="sub" id="t-duty2">–</div></div>
+      </div>
+      <div class="state"><span class="icon" id="s-icon">●</span><div><div id="s-text">–</div>
+        <div class="sub" style="color:var(--text-secondary)" id="s-sub">–</div></div></div>
+    </div>
+  </div>
+
+  <div class="row r2">
+    <div class="card">
+      <h2>Direction: CNN vs actual vs road <small>top-down, robot frame, 2 m ahead</small></h2>
+      <div class="legend">
+        <span><i class="lg-line" style="border-color:var(--s-blue)"></i>CNN steering path</span>
+        <span><i class="lg-dot" style="border-color:var(--s-aqua)"></i>CNN road curvature</span>
+        <span><i class="lg-line" style="border-color:var(--s-violet)"></i>actual path now</span>
+        <span><i class="lg-dash" style="border-color:var(--ref)"></i>true lane (truth)</span>
+      </div>
+      <canvas id="dir" height="420"></canvas>
+      <div class="note">Arcs start at the wheel axle. CNN steering curvature = ω̂ / v̂_nom; actual = ω / v; the true lane comes from the
+        simulator and is drawn only for comparison (the controller never sees it).</div>
+    </div>
+    <div class="card">
+      <h2>Steering <small>turn rate ω, rad/s (left +)</small></h2>
+      <canvas id="dial" height="250"></canvas>
+      <div class="legend" style="justify-content:center">
+        <span><i class="lg-line" style="border-color:var(--s-blue)"></i>CNN command <b id="d-cmd">–</b></span>
+        <span><i class="lg-line" style="border-color:var(--s-orange)"></i>CNN raw ω̂ <b id="d-raw">–</b></span>
+        <span><i class="lg-line" style="border-color:var(--s-violet)"></i>actual <b id="d-act">–</b></span>
+      </div>
+      <table class="mini" id="cnn-table"></table>
+    </div>
+    <div class="card">
+      <h2>What the networks see</h2>
+      <div class="imgs">
+        <div><div class="sub" style="color:var(--text-secondary);margin-bottom:4px">CNN input (200×66 road strip, shown 3×)</div><img id="roi" src="/roi.mjpg" alt="CNN input"></div>
+        <div><div class="sub" style="color:var(--text-secondary);margin-bottom:4px">Map (top-down)</div><img id="map" src="/map.mjpg" alt="map" style="image-rendering:auto;max-height:300px;object-fit:contain;background:transparent"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row charts" id="charts"></div>
+
+  <div class="row r4">
+    <div class="card"><h2>Sign &amp; light decisions <small>the latch's own events</small></h2><div class="events" id="events"></div></div>
+    <div class="card"><h2>Run</h2><table class="mini" id="runinfo"></table></div>
+  </div>
+</main>
+<div id="tip"></div>
+
+<script>
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL = { blue: css('--s-blue'), orange: css('--s-orange'), aqua: css('--s-aqua'), yellow: css('--s-yellow'),
+              violet: css('--s-violet'), ref: css('--ref'), grid: css('--grid'), text2: css('--text-secondary'),
+              text1: css('--text-primary'), faint: css('--text-faint') };
+const WINDOW_S = 20;
+let META = {}, HIST = [], LAST = null, LANE = null, frozen = false, IS_DRIVER = false;
+
+const f = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v)) ? '–' : (+v).toFixed(d);
+const sgn = (v, d = 2) => (v === null || v === undefined) ? '–' : ((v >= 0 ? '+' : '') + (+v).toFixed(d));
+const kmh = v => v === null || v === undefined ? '–' : Math.round(v / META.alpha_scale);
+const capv = (v, m = 1.5) => (v === null || v === undefined || v > m) ? null : v;
+const kappaPath = r => (r.v_nom_hat !== undefined && r.omega_hat !== undefined && r.omega_hat !== null)
+                        ? r.omega_hat / Math.max(r.v_nom_hat, 0.05) : null;
+const kappaAct = r => (Math.abs(r.v_act) > 0.05) ? r.omega_act / r.v_act : null;
+
+// ---------------------------------------------------------------- time-series charts (one y-axis each)
+const CHARTS = [
+  { title: 'Turn rate ω', unit: 'rad/s', note: 'raw = CNN output (learned at its own speed); command = raw scaled to the actual speed', min: -1, max: 1,
+    series: [ { k: r => r.omega_cmd, label: 'command (CNN, scaled)', c: 'blue' },
+              { k: r => r.omega_hat, label: 'CNN raw ω̂', c: 'orange' },
+              { k: r => r.omega_act, label: 'actual', c: 'violet' } ] },
+  { title: 'Curvature: CNN vs actual vs road', unit: '1/m', note: 'band = CNN κ̂ ± σ; dashed = true road (window 0.3–1.3 m)', min: -1, max: 1,
+    band: { lo: r => r.kappa_hat - r.sigma_kappa, hi: r => r.kappa_hat + r.sigma_kappa, c: 'aqua' },
+    series: [ { k: kappaPath, label: 'CNN steering ω̂/v̂', c: 'blue' },
+              { k: r => r.kappa_hat, label: 'CNN road κ̂', c: 'aqua' },
+              { k: kappaAct, label: 'actual ω/v', c: 'violet' },
+              { k: r => r.kappa_true_win, label: 'true road', c: 'ref', dash: true } ] },
+  { title: 'Speed', unit: 'm/s', note: 'the supervisor takes the minimum of the caps', min: 0, max: 1.05,
+    series: [ { k: r => r.v_ref, label: 'commanded', c: 'blue' },
+              { k: r => capv(r.v_sign), label: 'sign / light cap', c: 'orange' },
+              { k: r => r.v_nom_hat, label: 'CNN v̂_nom', c: 'aqua' },
+              { k: r => r.v_user, label: 'driver request', c: 'yellow', driverOnly: true },
+              { k: r => r.v_act, label: 'actual', c: 'violet' },
+              { k: r => r.true_limit, label: 'posted limit (truth)', c: 'ref', dash: true } ] },
+  { title: 'Lane position', unit: 'cm', note: 'left of the lane centre is +; dashed = lane edges', min: -12, max: 12,
+    series: [ { k: r => r.e_ct === null ? null : 100 * r.e_ct, label: 'offset', c: 'violet' },
+              { k: r => r.width ? 50 * r.width : null, label: 'left edge', c: 'ref', dash: true, noLegend: true },
+              { k: r => r.width ? -50 * r.width : null, label: 'right edge', c: 'ref', dash: true, noLegend: true } ] },
+  { title: 'Wheel PWM duty', unit: '', note: 'after IK, saturation (Eq. 8) and deadzone compensation (Eq. 9)', min: 0, max: 1,
+    series: [ { k: r => r.duty_L, label: 'left', c: 'blue' }, { k: r => r.duty_R, label: 'right', c: 'orange' } ] },
+  { title: 'Inference latency', unit: 'ms', note: 'per frame, measured', min: 0, max: 10,
+    series: [ { k: r => r.cnn_ms, label: 'CNN', c: 'blue' }, { k: r => r.yolo_ms, label: 'YOLO', c: 'orange' } ] },
+];
+
+function makeCharts() {
+  const host = document.getElementById('charts');
+  CHARTS.forEach((ch, i) => {
+    const card = document.createElement('div'); card.className = 'card';
+    const ser = ch.series.filter(s => !(s.driverOnly && !IS_DRIVER));
+    ch.active = ser;
+    card.innerHTML = `<h2>${ch.title}${ch.unit ? ` <small>${ch.unit}</small>` : ''}</h2>
+      <div class="legend">${ser.filter(s => !s.noLegend).map((s, j) => `<span><i class="${s.dash ? 'lg-dash' : 'lg-line'}" style="border-color:${COL[s.c]}"></i>${s.label} <b id="lv-${i}-${j}">–</b></span>`).join('')}</div>
+      <canvas height="190"></canvas><div class="note">${ch.note}</div>`;
+    host.appendChild(card);
+    ch.canvas = card.querySelector('canvas'); ch.idx = i; ch.mouse = null;
+    ch.canvas.addEventListener('mousemove', e => { const b = ch.canvas.getBoundingClientRect(); ch.mouse = { x: e.clientX - b.left, cx: e.clientX, cy: e.clientY }; });
+    ch.canvas.addEventListener('mouseleave', () => { ch.mouse = null; tip.style.display = 'none'; });
+  });
+}
+
+function fitCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.height / (cv._dpr || 1);
+  if (cv._w !== w || cv._dpr !== dpr) { cv._h = cv._h || cv.height; cv.width = w * dpr; cv.height = cv._h * dpr; cv._w = w; cv._dpr = dpr; }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return [ctx, w, cv._h];
+}
+
+const tip = document.getElementById('tip');
+function drawChart(ch) {
+  const [ctx, W, H] = fitCanvas(ch.canvas);
+  ctx.clearRect(0, 0, W, H);
+  const pad = { l: 40, r: 8, t: 6, b: 18 };
+  if (!HIST.length) return;
+  const t1 = HIST[HIST.length - 1].t, t0 = t1 - WINDOW_S;
+  const vis = HIST.filter(r => r.t >= t0);
+  let lo = ch.min, hi = ch.max;
+  for (const r of vis) for (const s of ch.active) { const v = s.k(r); if (v !== null && v !== undefined && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+  const span = hi - lo || 1; lo -= span * 0.05; hi += span * 0.05;
+  const X = t => pad.l + (t - t0) / WINDOW_S * (W - pad.l - pad.r);
+  const Y = v => pad.t + (hi - v) / (hi - lo) * (H - pad.t - pad.b);
+  // grid + axes (recessive)
+  ctx.font = '10.5px system-ui'; ctx.fillStyle = COL.faint; ctx.strokeStyle = COL.grid; ctx.lineWidth = 1;
+  const step = niceStep((hi - lo) / 4);
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    const y = Math.round(Y(v)) + 0.5; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    ctx.textAlign = 'right'; ctx.fillText(fmtTick(v, step), pad.l - 5, y + 3.5);
+  }
+  if (lo < 0 && hi > 0) { ctx.strokeStyle = '#3d3e43'; ctx.beginPath(); ctx.moveTo(pad.l, Y(0)); ctx.lineTo(W - pad.r, Y(0)); ctx.stroke(); }
+  ctx.textAlign = 'center';
+  for (let s = 0; s <= WINDOW_S; s += 5) ctx.fillText(s === WINDOW_S ? 'now' : `−${WINDOW_S - s} s`, X(t0 + s), H - 4);
+  // band
+  if (ch.band) {
+    ctx.fillStyle = COL[ch.band.c] + '33'; ctx.beginPath(); let started = false;
+    const pts = vis.filter(r => r.kappa_hat !== null && r.kappa_hat !== undefined && r.sigma_kappa !== null && r.sigma_kappa !== undefined);
+    pts.forEach(r => { const x = X(r.t), y = Y(ch.band.hi(r)); started ? ctx.lineTo(x, y) : ctx.moveTo(x, y); started = true; });
+    for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(X(pts[i].t), Y(ch.band.lo(pts[i])));
+    if (pts.length > 1) ctx.fill();
+  }
+  // lines (2 px, gaps where a value is missing)
+  ch.active.forEach(s => {
+    ctx.strokeStyle = COL[s.c]; ctx.lineWidth = 2; ctx.setLineDash(s.dash ? [5, 4] : []); ctx.lineJoin = 'round';
+    ctx.beginPath(); let pen = false;
+    for (const r of vis) { const v = s.k(r); if (v === null || v === undefined || !isFinite(v)) { pen = false; continue; }
+      const x = X(r.t), y = Y(Math.max(lo, Math.min(hi, v))); pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y); pen = true; }
+    ctx.stroke(); ctx.setLineDash([]);
+  });
+  // legend live values
+  const last = vis[vis.length - 1];
+  ch.active.filter(s => !s.noLegend).forEach((s, j) => { const el = document.getElementById(`lv-${ch.idx}-${j}`); if (el) el.textContent = f(s.k(last), ch.unit === 'cm' || ch.unit === 'ms' ? 1 : 2); });
+  // hover crosshair + tooltip
+  if (ch.mouse && ch.mouse.x >= pad.l) {
+    const tm = t0 + (ch.mouse.x - pad.l) / (W - pad.l - pad.r) * WINDOW_S;
+    let best = vis[0]; for (const r of vis) if (Math.abs(r.t - tm) < Math.abs(best.t - tm)) best = r;
+    const x = X(best.t); ctx.strokeStyle = '#8a8b90'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, H - pad.b); ctx.stroke();
+    ch.active.forEach(s => { const v = s.k(best); if (v === null || v === undefined || !isFinite(v)) return;
+      ctx.fillStyle = COL[s.c]; ctx.strokeStyle = '#191919'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, Y(Math.max(lo, Math.min(hi, v))), 4, 0, 7); ctx.fill(); ctx.stroke(); });
+    tip.innerHTML = `<div style="color:${COL.text2}">t = ${best.t.toFixed(2)} s</div>` + ch.active.filter(s => !s.noLegend).map(s =>
+      `<div><i class="sw" style="background:${COL[s.c]}"></i>${s.label}: <b>${f(s.k(best), 3)}</b> ${ch.unit}</div>`).join('');
+    tip.style.display = 'block'; tip.style.left = (ch.mouse.cx + 14) + 'px'; tip.style.top = (ch.mouse.cy + 10) + 'px';
+  }
+}
+function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const m = x / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; }
+function fmtTick(v, step) { const d = step >= 1 ? 0 : step >= 0.1 ? 1 : 2; return (Math.abs(v) < 1e-9 ? 0 : v).toFixed(d); }
+
+// ---------------------------------------------------------------- direction panel (robot frame, top-down)
+function arcPts(k, L = 2.0, n = 50) { const out = []; for (let i = 0; i <= n; i++) { const l = L * i / n;
+  out.push(Math.abs(k) < 1e-4 ? [l, 0] : [Math.sin(k * l) / k, (1 - Math.cos(k * l)) / k]); } return out; }
+function drawDir() {
+  const cv = document.getElementById('dir'); const [ctx, W, H] = fitCanvas(cv); ctx.clearRect(0, 0, W, H);
+  const sc = (H - 40) / 2.2, ox = W / 2, oy = H - 22;
+  const P = ([x, y]) => [ox - y * sc, oy - x * sc];
+  // distance rings
+  ctx.strokeStyle = COL.grid; ctx.fillStyle = COL.faint; ctx.font = '10.5px system-ui'; ctx.lineWidth = 1;
+  for (const d of [0.5, 1.0, 1.5, 2.0]) { const [, y] = P([d, 0]); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); ctx.fillText(`${d} m`, 6, y - 3); }
+  const line = (pts, col, w, dash) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.beginPath();
+    pts.forEach((p, i) => { const [x, y] = P(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); ctx.setLineDash([]); };
+  if (LANE) { ctx.fillStyle = '#26272b'; ctx.beginPath(); LANE.left.forEach((p, i) => { const [x, y] = P(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    [...LANE.right].reverse().forEach(p => { const [x, y] = P(p); ctx.lineTo(x, y); }); ctx.fill();
+    line(LANE.left, '#d8d8d8', 2); line(LANE.right, '#d8d8d8', 2); line(LANE.centre, COL.ref, 2, [6, 5]); }
+  if (LAST) {
+    const kp = kappaPath(LAST), ka = kappaAct(LAST);
+    if (LAST.kappa_hat !== undefined && LAST.kappa_hat !== null) {
+      ctx.fillStyle = COL.aqua; arcPts(LAST.kappa_hat, 2.0, 25).forEach(p => { const [x, y] = P(p); ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fill(); }); }
+    if (kp !== null) line(arcPts(kp), COL.blue, 4);
+    if (ka !== null) line(arcPts(ka, 1.6), COL.violet, 2.5);
+  }
+  // robot
+  const [rx, ry] = P([0, 0]); ctx.fillStyle = COL.text1; ctx.beginPath(); ctx.moveTo(rx, ry - 14); ctx.lineTo(rx - 9, ry + 8); ctx.lineTo(rx + 9, ry + 8); ctx.closePath(); ctx.fill();
+}
+
+// ---------------------------------------------------------------- steering dial
+function drawDial() {
+  const cv = document.getElementById('dial'); const [ctx, W, H] = fitCanvas(cv); ctx.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H - 70, R = Math.min(W / 2 - 30, H - 100), M = 2.0;
+  const ang = v => Math.PI * 1.5 - Math.max(-M, Math.min(M, v)) / M * (Math.PI / 2);   // left (+) = towards the left
+  ctx.lineWidth = 14; ctx.lineCap = 'butt';
+  ctx.strokeStyle = '#26272b'; ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI, 2 * Math.PI); ctx.stroke();
+  ctx.font = '10.5px system-ui'; ctx.fillStyle = COL.faint; ctx.textAlign = 'center';
+  for (let v = -M; v <= M + 1e-9; v += 0.5) { const a = ang(v); ctx.strokeStyle = '#3a3b40'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * (R - 12), cy + Math.sin(a) * (R - 12)); ctx.lineTo(cx + Math.cos(a) * (R + 9), cy + Math.sin(a) * (R + 9)); ctx.stroke();
+    if (Math.abs(v * 2 - Math.round(v * 2)) < 1e-6 && Number.isInteger(v)) ctx.fillText(v > 0 ? `+${v}` : `${v}`, cx + Math.cos(a) * (R + 20), cy + Math.sin(a) * (R + 20) + 3); }
+  ctx.fillStyle = COL.text2; ctx.font = '11px system-ui'; ctx.fillText('◀ LEFT', cx - R, cy + 20); ctx.fillText('RIGHT ▶', cx + R, cy + 20);
+  if (!LAST) return;
+  const needle = (v, col, w, len) => { if (v === null || v === undefined) return; const a = ang(v); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * R * len, cy + Math.sin(a) * R * len); ctx.stroke(); };
+  needle(LAST.omega_hat, COL.orange, 2.5, 0.78); needle(LAST.omega_act, COL.violet, 3.5, 0.9); needle(LAST.omega_cmd, COL.blue, 4.5, 1.0);
+  ctx.fillStyle = COL.text1; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, 7); ctx.fill();
+  ctx.fillStyle = COL.text1; ctx.font = '650 24px system-ui'; ctx.fillText(sgn(LAST.omega_cmd) + ' rad/s', cx, cy + 34);
+  ctx.font = '11px system-ui'; ctx.fillStyle = COL.text2; ctx.fillText('CNN turn command (+ = left)', cx, cy + 52);
+}
+
+// ---------------------------------------------------------------- tiles, state, events
+const $ = id => document.getElementById(id);
+function updateTiles(r) {
+  $('time').textContent = r.t.toFixed(1) + ' s';
+  $('t-speed').textContent = `${kmh(r.v_act)} km/h-eq`; $('t-speed2').textContent = `${f(r.v_act)} m/s · commanded ${f(r.v_ref)} m/s`;
+  if (IS_DRIVER) { $('t-req').textContent = `${Math.round(r.user_units)} units`; $('t-req2').textContent = `${f(r.v_user)} m/s · capped to ${f(r.v_cmd)} m/s`; }
+  else { $('t-req-lab').textContent = 'CNN nominal speed v̂_nom'; $('t-req').textContent = `${kmh(r.v_nom_hat)} km/h-eq`; $('t-req2').textContent = `${f(r.v_nom_hat)} m/s`; }
+  $('t-limit').textContent = r.true_limit_units >= 999 ? 'none' : `${Math.round(r.true_limit_units)} km/h-eq`;
+  $('t-limit2').textContent = `robot's latched limit: ${r.latched_limit === null || r.latched_limit >= META.x_max ? 'none (' + META.x_max + ')' : Math.round(r.latched_limit)}`;
+  const kp = kappaPath(r);
+  $('t-omega').textContent = `${sgn(r.omega_cmd)} rad/s`;
+  $('t-omega2').textContent = `raw ω̂ ${sgn(r.omega_hat)} · ${kp === null ? '' : Math.abs(kp) < 0.05 ? 'straight' : (kp > 0 ? 'left' : 'right') + ' R ' + (1 / Math.abs(kp)).toFixed(1) + ' m'}`;
+  $('t-kappa').textContent = `${sgn(r.kappa_hat)} /m`;
+  $('t-kappa2').textContent = `σ ${f(r.sigma_kappa)} · true ${sgn(r.kappa_true_win)} · err ${f(Math.abs((r.kappa_hat ?? 0) - (r.kappa_true_win ?? 0)))}`;
+  $('t-oact').textContent = `${sgn(r.omega_act)} rad/s`; $('t-oact2').textContent = `lateral accel ${f(r.a_lat)} m/s² (limit ${META.ay_max})`;
+  $('t-ect').textContent = `${sgn(100 * r.e_ct, 1)} cm`; $('t-ect2').textContent = `lane half-width ${f(50 * r.width, 1)} cm · + = left`;
+  $('t-epsi').textContent = r.e_psi === null || r.e_psi === undefined ? '–' : `${sgn(r.e_psi * 180 / Math.PI, 1)}°`;
+  $('t-duty').textContent = `${f(r.duty_L)} / ${f(r.duty_R)}`; $('t-duty2').textContent = `left / right · Pi's duty = speed/120 = ${f(r.v_ref / META.v_max)}`;
+  const mode = r.reg_mode, active = r.active;
+  const icon = mode === 'red' ? ['■', css('--critical'), 'RED LIGHT — stopping at the line'] : mode === 'stop' ? ['⬣', css('--critical'), 'STOP SIGN'] :
+               active === 'sign' ? ['▼', css('--serious'), 'Slowing for a speed limit'] : active === 'curvature' ? ['◆', css('--warning'), 'Curvature limit (bend ahead)'] :
+               active === 'driver' ? ['●', css('--good'), 'Your request is within all limits'] : ['●', css('--good'), 'Cruising at the CNN\'s nominal speed'];
+  $('s-icon').textContent = icon[0]; $('s-icon').style.color = icon[1]; $('s-text').textContent = icon[2];
+  $('s-sub').textContent = `${r.reg_text || ''} · active constraint: ${active} · lights ${r.lights || 'none'}`;
+  $('d-cmd').textContent = sgn(r.omega_cmd); $('d-raw').textContent = sgn(r.omega_hat); $('d-act').textContent = sgn(r.omega_act);
+  $('cnn-table').innerHTML = [
+    ['CNN ω̂ (yaw rate head)', `${sgn(r.omega_hat)} rad/s`], ['CNN v̂_nom (speed head)', `${f(r.v_nom_hat)} m/s`],
+    ['CNN κ̂ ± σ (curvature head)', `${sgn(r.kappa_hat)} ± ${f(r.sigma_kappa)} /m`], ['CNN inference', `${f(r.cnn_ms, 1)} ms`],
+    ['YOLO inference', `${f(r.yolo_ms, 1)} ms · ${r.n_dets ?? 0} detections`]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+}
+function updateEvents(ev) {
+  $('events').innerHTML = ev.slice().reverse().map(([t, e]) => `<div><span>${t.toFixed(1)} s</span>${e.replace(/</g, '&lt;')}</div>`).join('') || '<div style="color:var(--text-faint)">no events yet</div>';
+}
+
+// ---------------------------------------------------------------- wiring
+function render() {
+  if (!frozen) CHARTS.forEach(drawChart);
+  drawDir(); drawDial();
+  requestAnimationFrame(render);
+}
+$('freeze').onclick = () => { frozen = !frozen; $('freeze').textContent = frozen ? 'Resume charts' : 'Freeze charts'; };
+fetch('/meta').then(r => r.json()).then(m => {
+  META = m; IS_DRIVER = String(m.mode || '').startsWith('DRIVER');
+  $('mode').innerHTML = `<b>${IS_DRIVER ? 'DRIVER MODE' : 'AUTONOMOUS'}</b> · ${IS_DRIVER ? 'you: throttle · CNN: steering' : 'yaw ' + (m.yaw || 'scaled')}`;
+  $('track').innerHTML = `track <b>${m.road || m.track_seed || m.seed || '?'}</b>`;
+  $('keyhint').style.display = IS_DRIVER ? '' : 'none';
+  $('runinfo').innerHTML = Object.entries(m).filter(([k]) => !['alpha_scale'].includes(k)).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+  makeCharts(); connect(); requestAnimationFrame(render);
+});
+function connect() {
+  const es = new EventSource('/stream');
+  es.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (d.rows.length) { if (HIST.length && d.rows[0].t < HIST[HIST.length - 1].t - 1) HIST = [];
+      HIST.push(...d.rows); const tEnd = HIST[HIST.length - 1].t; while (HIST.length && HIST[0].t < tEnd - WINDOW_S - 1) HIST.shift();
+      LAST = HIST[HIST.length - 1]; updateTiles(LAST); }
+    if (d.lane) LANE = d.lane;
+    updateEvents(d.events || []);
+    const fin = d.status !== 'running'; $('status').textContent = fin ? 'run finished' : 'LIVE'; $('dot').className = 'dot' + (fin ? ' off' : '');
+  };
+  es.onerror = () => { $('status').textContent = 'disconnected (run ended?)'; $('dot').className = 'dot off'; };
+}
+document.addEventListener('keydown', e => {
+  if (!IS_DRIVER) return; const k = e.key.toLowerCase();
+  if (k === 'w' || k === 's' || k === ' ') { e.preventDefault(); fetch('/key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: k }) }); }
+});
+</script>
+</body>
+</html>

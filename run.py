@@ -31,6 +31,7 @@ from control.messaging import DelayLine, Watchdog
 from control.regulatory import SignLatch
 from control.supervisor import YAW_MODES, Supervisor
 from models.mtcnn import load as load_cnn, roi_from_frame
+from sim.cnn_viz import draw_cnn
 from sim.camera import Camera, Photometric
 from sim.expert import pure_pursuit_curvature  # noqa: F401  (kept for parity with the expert; not used for control)
 from sim.metrics import posted_limit, summarise
@@ -59,6 +60,7 @@ def parse(argv=None):
     ap.add_argument("--jitter_ms", type=float, default=0.0)
     ap.add_argument("--record", default=None, help="write a Rerun .rrd (replay: rerun file.rrd)")
     ap.add_argument("--rerun_live", action="store_true", help="stream to a live Rerun viewer")
+    ap.add_argument("--web", nargs="?", const=8050, type=int, default=None, help="live web dashboard at http://127.0.0.1:PORT (default 8050)")
     ap.add_argument("--headless", action="store_true")
     ap.add_argument("--laps", type=float, default=1)
     ap.add_argument("--max_time", type=float, default=300)
@@ -200,16 +202,30 @@ def main():
         recorder = dashboard.Recorder(a.record, {k: v for k, v in vars(a).items() if v not in (None, False)}, live=a.rerun_live)
     win, mp = "sim-autonomy closed loop (q quit)", None
     state = dict(t_wall0=None)
+    web = None
+    if a.web:
+        import webdash
+        web = webdash.WebDash({"mode": "AUTONOMOUS", **{k: v for k, v in vars(a).items() if v not in (None, False)}}, port=a.web)
 
     def on_frame(frame, dets, row, tr, world):
         nonlocal mp
         if recorder is not None:
             recorder.log_step(frame, dets, row, tr, world)
+        if web is not None:
+            if mp is None:
+                mp = MapPanel(tr, world, _tex(tr, world))
+            if state["t_wall0"] is None:
+                state["t_wall0"] = time.perf_counter()
+            web.push(frame, dets, row, tr, map_img=mp.render(row["x"], row["y"], row["theta"], row["t"], row["v_act"])
+                     if int(round(row["t"] / C.DT)) % 2 == 0 else None)
+            if a.headless:   # headless + web: pace to the wall clock so the page is watchable
+                time.sleep(max(0.0, state["t_wall0"] + row["t"] - time.perf_counter()))
         if a.headless and not a.video:
             return
-        if mp is None:
-            mp = MapPanel(tr, world, _tex(tr, world))
-            state["t_wall0"] = time.perf_counter()
+        if mp is None or "vw_done" not in state:
+            mp = mp or MapPanel(tr, world, _tex(tr, world))
+            state["vw_done"] = True
+            state["t_wall0"] = state["t_wall0"] or time.perf_counter()
             if a.video:
                 os.makedirs(os.path.dirname(os.path.abspath(a.video)), exist_ok=True)
                 state["vw"] = cv2.VideoWriter(a.video, cv2.VideoWriter_fourcc(*"mp4v"), C.CONTROL_HZ,
@@ -218,7 +234,7 @@ def main():
                f"CNN: v_nom {speed_text(row['v_nom_hat'])}  k {row['kappa_hat']:+.2f}/m  w {row['omega_hat']:+.2f} rad/s  "
                f"e_ct {100 * row['e_ct']:+.1f} cm  {row['lights']}",
                pwm_text(row)]
-        img = np.hstack([draw(frame, [], hud, dets), mp.render(row["x"], row["y"], row["theta"], row["t"], row["v_act"])])
+        img = np.hstack([draw(draw_cnn(frame, row), [], hud, dets), mp.render(row["x"], row["y"], row["theta"], row["t"], row["v_act"])])
         if a.video:
             state["vw"].write(img)
         if a.headless:
@@ -249,6 +265,8 @@ def main():
     if a.summary:
         json.dump(summ, open(a.summary, "w"), indent=1, default=float)
     print(json.dumps(summ, default=lambda v: round(float(v), 3)))
+    if web is not None:
+        web.finish(hold=True)
 
 
 _TEX_CACHE = {}

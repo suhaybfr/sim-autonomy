@@ -8,6 +8,41 @@ A ~10-minute demo built only from runs that were checked to be clean. Every numb
 
 ---
 
+## Live web dashboard (works with every command in this guide)
+
+Add `--web` to any `run.py` or `scripts/drive.py` command, then open **http://127.0.0.1:8050** in a browser:
+```bash
+python scripts/drive.py --seed 4 --web          # you drive (W/S/Space work in the browser tab too), the CNN steers
+python run.py --track_seed 4 --web              # fully autonomous
+```
+What's on the page, all live from the simulation step:
+- **Camera:** YOLO's boxes plus **the CNN's own visual output**, drawn on the road:
+  - blue ribbon = the path the CNN steers along (curvature ω̂/v̂_nom);
+  - aqua dots = the road curve the CNN predicts (κ̂);
+  - dashed line = the strip of the image the CNN sees.
+- **"Now" tiles:** speed in km/h-eq, your request, posted limit, CNN turn command, CNN curvature (± σ, with the true
+  value and the error), actual turn rate, lane offset, heading error, PWM duty, and the current decision (red light /
+  stop sign / speed limit).
+- **Direction panel:** a top-down view of the CNN's steering path vs the robot's actual path vs the real lane ahead.
+- **Steering dial:** CNN command vs raw CNN output vs actual turn rate.
+- **What the networks see:** the 200×66 CNN input strip and the map.
+- **Live charts (last 20 s):**
+  - turn rate (raw ω̂ / scaled command / actual);
+  - curvature (CNN steering / CNN road κ̂ ± σ / actual / true road);
+  - speed (every cap: sign, CNN, driver, posted limit);
+  - lane position;
+  - PWM duty;
+  - inference latency.
+
+  Hover a chart for exact values; **Freeze charts** pauses them so you can explain a moment.
+- **The sign and light decision log.**
+
+When the run ends, the page stays up, so you can walk through the charts. Press Ctrl+C in the terminal to close it.
+`--web 8051` picks another port. You can use it alongside `--rerun_live`, or instead of it.
+
+The same CNN overlay is also drawn in the camera windows and in Rerun's camera view. In driver mode, **G** also draws
+the true lane centre (white dashes), for comparison only.
+
 ## 0. The day before (5 min, do this once)
 
 ```bash
@@ -93,9 +128,9 @@ Result of this exact run: lap 44.4 s, mean lane error 1.95 cm (max 3.59 cm), 0 d
 
 Terminal 1:
 ```bash
-python scripts/drive.py --seed 4 --rerun_live
+python scripts/drive.py --seed 4 --rerun_live --web
 ```
-- The camera/map window opens, plus the Rerun dashboard, which shows the CNN live.
+- The camera/map window opens, plus the Rerun dashboard; the web dashboard is at http://127.0.0.1:8050.
 - **Click the camera window** (keys only work when it has focus).
 
 Keys:

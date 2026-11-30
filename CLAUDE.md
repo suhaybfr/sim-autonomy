@@ -425,3 +425,9 @@ the converted speed (km/h) and the RPi equation; free to make changes to make th
   AFFECTED before the fix: results/driver/* evidence from before 19:30 and the OSM slides (driven path was ideal-steered; the ghat slide hid the
   CNN's 43 cm departure). Slides regenerated from CNN-steered runs and now state the steering source. NOT affected: run.py / Phase 5 / Phase 7 /
   demo safety (control = YOLO dets + CNN only; ground truth only renders the camera, scores the run, and in the labelled C4-GT config).
+- 2026-11-30 ~19:45: **CNN visual output** (sim/cnn_viz.py, same pinhole geometry as Camera, asserted identical): the CNN's steering path
+  (arc ω̂/v̂_nom, blue ribbon), predicted road curvature (arc κ̂, aqua dots) and its input strip, drawn on the camera image in drive.py,
+  run.py, Rerun and the web page. **Web dashboard** (webdash.py + web/index.html; Flask + SSE + MJPEG, 127.0.0.1:8050): `--web [PORT]`
+  on run.py and drive.py; tiles, direction panel (CNN vs actual vs true lane, robot frame), steering dial, 6 live charts with hover and
+  freeze, latch event log; W/S/Space from the browser in driver mode; stays up after the run (Ctrl+C). Verified with headless Firefox
+  screenshots (autonomous track 4 and driver mode at a stop sign). drive.py rows now carry e_psi.

@@ -153,7 +153,7 @@ class DriverSim:
             v_meas = rpm_to_wheel_speed(hil.get("rpm"), wh["dir_L"]) if hil.get("ok") else None
             hil_cols = dict(hil_ok=bool(hil.get("ok")), hil_rtt_ms=hil["rtt_ms"], hil_rpm=hil.get("rpm"),
                             v_meas_L=v_meas, v_sim_L=self.drive.left.v, hil_watchdog_trips=hil.get("watchdog_trips"))
-        row = dict(t=self.t, x=r.x, y=r.y, theta=r.theta, s=s_new, S=self.S - self.S0, e_ct=e_ct, user_units=user_units,
+        row = dict(t=self.t, x=r.x, y=r.y, theta=r.theta, s=s_new, S=self.S - self.S0, e_ct=e_ct, e_psi=e_psi, user_units=user_units,
                    v_user=v_user, v_sign=reg["v_sign"], latched_limit=reg["limit"], reg_mode=reg["mode"], d_line_est=reg["d_line"],
                    v_curv=cands["curvature"], kappa_true=kappa_true, v_cmd=v_cmd, steer=self.steer, cnn_ms=cnn_ms,
                    kappa_true_win=float(np.mean([tr.lane_curvature(s_new + d) for d in np.linspace(0.3, 1.3, 11)])),
@@ -220,7 +220,8 @@ def compose(sim, img, labels, dets, row, show_gt, mp):
     hud = [f"t={row['t']:5.1f}s  v={row['v_act']:.2f} m/s  {row['lights']}  YOLO {row['yolo_ms']:.0f} ms",
            (f"CNN steering: w^ {row['omega_hat']:+.2f} rad/s  k^ {row['kappa_hat']:+.2f}/m  v_nom^ {row['v_nom_hat']:.2f}  ({row['cnn_ms']:.1f} ms)"
             if row["steer"] == "cnn" else "steering + curvature bound: GROUND-TRUTH STAND-INS (--steer gt)")]
-    cam = draw(img, labels if show_gt else [], hud, dets if sim.model is not None else None)
+    from sim.cnn_viz import draw_cnn   # CNN's steering path + road curvature on the road (true lane centre with G)
+    cam = draw(draw_cnn(img, row, sim.tr, truth=show_gt), labels if show_gt else [], hud, dets if sim.model is not None else None)
     left = np.vstack([cam, bottom_panel(row, sim.latch.events)])
     right = mp.render(row["x"], row["y"], row["theta"], row["t"], row["v_act"])
     return np.hstack([left, right])
@@ -266,6 +267,8 @@ def main():
     ap.add_argument("--hil", choices=["left"], default=None, help="send the left wheel's PWM to a real motor on the Pi")
     ap.add_argument("--pi_url", default="http://192.168.1.22:5000", help="pi/hil_server.py address ([PI] config IP:port)")
     ap.add_argument("--rerun_live", action="store_true", help="stream the dashboard to a live Rerun viewer")
+    ap.add_argument("--web", nargs="?", const=8050, type=int, default=None,
+                    help="live web dashboard at http://127.0.0.1:PORT (default 8050); W/S/Space also work in the browser")
     ap.add_argument("--motor_calib", default=None, help="calibration JSON from scripts/calibrate_motor.py")
     a = ap.parse_args()
     if a.no_window and a.throttle is None:
@@ -286,6 +289,10 @@ def main():
                                  live=a.rerun_live)
     sim = DriverSim(a.road or a.seed, a.split, a.weights, a.signs, not a.no_curv, a.pwm_map, a.battery_sag, a.latch, hil,
                     steer=a.steer, cnn_path=a.cnn)
+    web = None
+    if a.web:
+        import webdash
+        web = webdash.WebDash({"mode": "DRIVER (W/S throttle)", **{k: v for k, v in vars(a).items() if v not in (None, False)}}, port=a.web)
     mp = MapPanel(sim.tr, sim.world, sim.cam.pyr[0], size=C.CAM_H + PANEL_H)
     sched = parse_schedule(a.throttle) if a.throttle else None
     user = 0.0
@@ -307,6 +314,12 @@ def main():
             img, labels, dets, row = sim.step(user)
             if rec is not None:
                 rec.log_step(img, dets, row, sim.tr, sim.world)
+            if web is not None:
+                web.push(img, dets, row, sim.tr, events=sim.latch.events,
+                         map_img=mp.render(row["x"], row["y"], row["theta"], row["t"], row["v_act"]) if sim.rows and len(sim.rows) % 2 == 0 else None)
+                if sched is None:
+                    for k in web.take_keys():
+                        user = {"w": min(C.X_MAX, user + STEP_UNITS), "s": max(0.0, user - STEP_UNITS), " ": 0.0}[k]
             for t, e in sim.latch.events[n_ev:]:
                 print(f"  t={t:6.1f}s  {e}")
             n_ev = len(sim.latch.events)
@@ -315,7 +328,7 @@ def main():
             if vw is not None:
                 vw.write(frame)
             if a.no_window:
-                if hil is not None:  # a real motor runs in wall-clock time: pace headless HIL runs too
+                if hil is not None or web is not None:  # real motor / live web view: pace to the wall clock
                     time.sleep(max(0.0, t_wall0 + sim.t - time.perf_counter()))
                 continue
             while True:
@@ -356,6 +369,8 @@ def main():
     if a.csv:
         df.to_csv(a.csv, index=False)
     print(summarise(df, sim))
+    if web is not None:
+        web.finish(hold=True)
     return df, sim
 
 
