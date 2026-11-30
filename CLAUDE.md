@@ -431,3 +431,7 @@ the converted speed (km/h) and the RPi equation; free to make changes to make th
   on run.py and drive.py; tiles, direction panel (CNN vs actual vs true lane, robot frame), steering dial, 6 live charts with hover and
   freeze, latch event log; W/S/Space from the browser in driver mode; stays up after the run (Ctrl+C). Verified with headless Firefox
   screenshots (autonomous track 4 and driver mode at a stop sign). drive.py rows now carry e_psi.
+- 2026-11-30 ~19:35: **results dashboard** scripts/results_dashboard.py + web/results_template.html → results/dashboard.html (self-contained,
+  offline, 0.4 MB): KPI tiles, config bars (7 metrics), yaw modes per track, robustness C4 vs C5, lap traces from the saved logs, red-light and OSM
+  tables, YOLO/CNN tables + recall by distance, demo-safe grid, findings. All values computed from results files. NOTE: final CNN (mtcnn_kwin,
+  results/phase4/metrics.json): κ MAE 0.050 random / 0.058 OSM, ω RMSE 0.255 / 0.221 (older numbers 0.043/0.061 in chat were from a superseded run).

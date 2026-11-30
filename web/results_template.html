@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>sim-autonomy · results</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1013; --surface-1: #191919; --surface-2: #202124; --border: #2c2d31;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --text-faint: #6b6b6b;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+    --ref: #9c9c9c; --grid: #2a2b2f; --good: #0aac23; --critical: #dc3c3d; --warning: #fbb315;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text-primary); font: 13.5px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 22px 26px 16px; border-bottom: 1px solid var(--border); background: linear-gradient(90deg, #15171c, #121317); }
+  header h1 { margin: 0 0 4px; font-size: 22px; font-weight: 700; letter-spacing: .2px; }
+  header p { margin: 0; color: var(--text-secondary); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chip { padding: 3px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-secondary); font-size: 12px; }
+  .chip b { color: var(--text-primary); }
+  a { color: #84b9f3; }
+  nav { display: flex; gap: 14px; flex-wrap: wrap; padding: 10px 26px; border-bottom: 1px solid var(--border); position: sticky; top: 0;
+        background: rgba(15,16,19,.92); backdrop-filter: blur(6px); z-index: 4; font-size: 12.5px; }
+  nav a { color: var(--text-secondary); text-decoration: none; } nav a:hover { color: var(--text-primary); }
+  main { padding: 18px 26px 40px; display: grid; gap: 16px; max-width: 1500px; margin: 0 auto; }
+  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 1200px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .two { grid-template-columns: 1fr !important; } }
+  .kpi { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px; }
+  .kpi .lab { color: var(--text-secondary); font-size: 12px; }
+  .kpi .val { font-size: 28px; font-weight: 700; margin: 3px 0 1px; font-variant-numeric: tabular-nums; }
+  .kpi .val small { font-size: 15px; color: var(--text-secondary); font-weight: 500; }
+  .kpi .sub { color: var(--text-secondary); font-size: 12px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 15px 17px; min-width: 0; scroll-margin-top: 50px; }
+  .card h2 { margin: 0 0 3px; font-size: 15.5px; font-weight: 650; }
+  .card .desc { color: var(--text-secondary); margin: 0 0 12px; font-size: 12.5px; max-width: 980px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .ctrl { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; align-items: center; }
+  .ctrl .lbl { color: var(--text-secondary); font-size: 12px; margin-right: 4px; }
+  .seg { background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border); border-radius: 7px; padding: 4px 10px; font: inherit;
+         font-size: 12.5px; cursor: pointer; }
+  .seg.on { color: var(--text-primary); border-color: #4b6f99; background: #1c2737; }
+  select { background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--border); border-radius: 7px; padding: 4px 8px; font: inherit; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-secondary); font-size: 12px; margin-bottom: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .ln { width: 16px; height: 0; border-top: 2px solid; display: inline-block; } .ln.d { border-top-style: dashed; }
+  svg text { font-family: system-ui, sans-serif; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+  th { text-align: right; color: var(--text-secondary); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { text-align: right; padding: 5px 8px; border-bottom: 1px solid #232427; }
+  th:first-child, td:first-child { text-align: left; }
+  tr.hl td { background: #1c2737; }
+  .bad { color: #eb6263; font-weight: 600; } .ok { color: #3fcf55; }
+  .grid32 { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+  .trk { border-radius: 9px; padding: 8px 9px; border: 1px solid var(--border); background: var(--surface-2); cursor: default; }
+  .trk .n { font-weight: 700; font-size: 15px; } .trk .s { font-size: 11.5px; color: var(--text-secondary); }
+  .trk.safe { border-color: #1d5a28; background: #142318; } .trk.unsafe { border-color: #5a2222; background: #241516; }
+  .findings li { margin: 0 0 8px; } .findings b { color: var(--text-primary); }
+  #tip { position: fixed; pointer-events: none; background: #0b0c0e; border: 1px solid #3a3b40; border-radius: 8px; padding: 7px 10px;
+         font-size: 12px; display: none; z-index: 10; font-variant-numeric: tabular-nums; max-width: 340px; }
+  .note { color: var(--text-faint); font-size: 12px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Vision-based robot · simulation results</h1>
+  <p>Software-in-the-loop: rendered camera → YOLO signs/lights + multi-task CNN → supervisor → PWM equations → mock GPIO → motor model.
+     Every number below is computed from the saved runs (nothing hand-entered).</p>
+  <div class="chips" id="chips"></div>
+</header>
+<nav>
+  <a href="#configs">Configurations</a><a href="#yaw">Yaw modes</a><a href="#traces">Lap traces</a><a href="#robust">Robustness</a>
+  <a href="#red">Red lights</a><a href="#osm">Real roads</a><a href="#models">Models</a><a href="#demo">Demo-safe tracks</a><a href="#findings">Findings</a>
+  <a href="report.html">Full report with figures →</a>
+</nav>
+<main>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card" id="configs">
+    <h2>Configurations compared</h2>
+    <p class="desc">Each bar = 15 runs: 5 held-out tracks (never used for training) × 3 seeds, one lap each. C1/C2 have no sign detection;
+      C3–C7 add YOLO and differ in how the CNN's output becomes steering; C4-GT replaces YOLO with perfect labels.</p>
+    <div class="ctrl" id="cfg-ctrl"></div>
+    <div id="cfg-chart"></div>
+    <div class="note" id="cfg-note"></div>
+  </div>
+
+  <div class="two">
+    <div class="card" id="yaw">
+      <h2>Yaw mode when a sign slows the robot on a curve</h2>
+      <p class="desc">Lane error only while a speed sign holds the robot below the CNN's speed on a bend. Raw ω̂ was learned at normal
+        speed and over-steers when slowed; <b>scaled</b> keeps the CNN's path curvature at any speed.</p>
+      <div class="ctrl" id="yaw-ctrl"></div>
+      <div class="legend" id="yaw-legend"></div>
+      <div id="yaw-chart"></div>
+    </div>
+    <div class="card" id="robust">
+      <h2>Robustness: default (scaled) vs curv</h2>
+      <p class="desc">Same 15 runs per bar under battery sag (6.4 → 5.0 V), a lighting shift, and Pi↔laptop latency.
+        At 400 ms the 300 ms watchdog keeps the motors off (by design).</p>
+      <div class="ctrl" id="rob-ctrl"></div>
+      <div class="legend" id="rob-legend"></div>
+      <div id="rob-chart"></div>
+    </div>
+  </div>
+
+  <div class="card" id="traces">
+    <h2>Lap traces</h2>
+    <p class="desc">One held-out run per yaw mode, from the saved per-step logs (shown at 5 Hz).</p>
+    <div class="ctrl"><span class="lbl">track</span><select id="tr-track"></select><span class="lbl" style="margin-left:10px">seed</span><select id="tr-seed"></select></div>
+    <div class="two">
+      <div><div class="legend" id="tr-legend1"></div><div id="tr-chart1"></div></div>
+      <div><div class="legend" id="tr-legend2"></div><div id="tr-chart2"></div></div>
+    </div>
+  </div>
+
+  <div class="two">
+    <div class="card" id="red"><h2>Red lights</h2>
+      <p class="desc">Base runs. <i>Ran</i> = drove through a red (missed lights included); <i>overrun</i> = braked for it but came to rest
+        just past the line; <i>dilemma</i> = saw it too late to stop safely.</p><div id="red-table"></div></div>
+    <div class="card" id="osm"><h2>Real roads from OpenStreetMap (held-out)</h2>
+      <p class="desc">The CNN never trained on these. 3 seeds per row. © OpenStreetMap contributors.</p><div id="osm-table"></div></div>
+  </div>
+
+  <div class="card" id="models">
+    <h2>Perception models</h2>
+    <div class="two">
+      <div><p class="desc">YOLO (sign &amp; light detector) on held-out simulated frames and on the real dataset's test split.
+        The sim-only fine-tune forgets the real signs; mixing sim + real keeps both.</p><div id="yolo-table"></div>
+        <div style="margin-top:14px"><div class="legend" id="yd-legend"></div><div id="yd-chart"></div></div></div>
+      <div><p class="desc">Multi-task CNN on held-out frames. ω = yaw rate (rad/s, RMSE), v = nominal speed (m/s, RMSE), κ = curvature
+        (1/m, MAE); within 1σ = how often the true κ lies inside the predicted uncertainty.</p><div id="cnn-table"></div></div>
+    </div>
+  </div>
+
+  <div class="card" id="demo">
+    <h2>Demo-safe tracks</h2>
+    <p class="desc">Default system, one lap each. Safe = lap completed, no lane departure, no red light run, ≥ 95 % of the time within
+      the limit. Hover a tile for details.</p>
+    <div class="grid32" id="demo-grid"></div>
+  </div>
+
+  <div class="card" id="findings">
+    <h2>Findings and limitations</h2>
+    <ul class="findings" id="find-list"></ul>
+  </div>
+</main>
+<div id="tip"></div>
+
+<script>
+const D = /*__DATA__*/null;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = { s1: css('--s1'), s2: css('--s2'), s3: css('--s3'), s4: css('--s4'), s7: css('--s7'), ref: css('--ref'), grid: css('--grid'),
+            t2: css('--text-secondary'), t3: css('--text-faint'), t1: css('--text-primary') };
+const tip = document.getElementById('tip');
+const fmt = (v, d = 2) => v === null || v === undefined ? '–' : (+v).toFixed(d);
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, a = {}) { const t = el('text', { x, y, fill: a.fill || C.t3, 'font-size': a.size || 11, 'text-anchor': a.anchor || 'start', 'font-weight': a.w || 400 }, parent); t.textContent = s; return t; }
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = 'block'; tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 10) + 'px'; }
+function hideTip() { tip.style.display = 'none'; }
+function nice(x) { const p = Math.pow(10, Math.floor(Math.log10(x || 1))); const m = (x || 1) / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; }
+function legend(id, items) { document.getElementById(id).innerHTML = items.map(i => `<span><i class="${i.line ? 'ln' + (i.dash ? ' d' : '') : 'sw'}" style="${i.line ? 'border-color' : 'background'}:${i.c}"></i>${i.n}</span>`).join(''); }
+
+// rounded-top bar path anchored to the baseline
+function barPath(x, y, w, h, r = 4) { r = Math.min(r, w / 2, h); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function hbarPath(x, y, w, h, r = 4) { r = Math.min(r, h / 2, w); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+
+// ---------------------------------------------------------------- charts
+function hbars(host, items, opt) {
+  host.innerHTML = ''; const W = host.clientWidth, rowH = 30, labW = Math.min(250, W * 0.36), H = items.length * rowH + 24;
+  const svg = el('svg', { width: W, height: H }, host);
+  const max = Math.max(opt.min || 0, ...items.map(i => i.v ?? 0)) * 1.12 || 1, step = nice(max / 4);
+  const X = v => labW + (v / (Math.ceil(max / step) * step)) * (W - labW - 50);
+  for (let v = 0; v <= max + 1e-9; v += step) { el('line', { x1: X(v), x2: X(v), y1: 0, y2: H - 20, stroke: C.grid }, svg); txt(svg, X(v), H - 6, (+v.toFixed(3)).toString(), { anchor: 'middle' }); }
+  items.forEach((it, i) => {
+    const y = i * rowH + 6; txt(svg, labW - 10, y + 15, it.label, { anchor: 'end', fill: it.hl ? C.t1 : C.t2, size: 12, w: it.hl ? 650 : 400 });
+    if (it.v === null || it.v === undefined) { txt(svg, labW + 4, y + 15, 'n/a (no sign slowdowns: no YOLO)', { size: 11 }); return; }
+    const p = el('path', { d: hbarPath(labW, y, Math.max(1, X(it.v) - labW), 18), fill: it.hl ? C.s1 : '#2f5f93' }, svg);
+    txt(svg, X(it.v) + 6, y + 14, opt.fmt(it.v), { fill: C.t1, size: 11.5, w: 600 });
+    p.addEventListener('mousemove', e => showTip(e, `<b>${it.label}</b><br>${opt.name}: <b>${opt.fmt(it.v)}</b>${it.extra ? '<br>' + it.extra : ''}`)); p.addEventListener('mouseleave', hideTip);
+  });
+}
+function grouped(host, cats, series, opt) {
+  host.innerHTML = ''; const W = host.clientWidth, H = opt.h || 260, pad = { l: 42, r: 8, t: 8, b: 34 };
+  const svg = el('svg', { width: W, height: H }, host);
+  const vals = series.flatMap(s => s.v).filter(v => v !== null && v !== undefined);
+  const max = Math.max(opt.min || 0, ...vals) * 1.1 || 1, step = nice(max / 4), top = Math.ceil(max / step) * step;
+  const Y = v => pad.t + (1 - v / top) * (H - pad.t - pad.b);
+  for (let v = 0; v <= top + 1e-9; v += step) { el('line', { x1: pad.l, x2: W - pad.r, y1: Y(v), y2: Y(v), stroke: C.grid }, svg); txt(svg, pad.l - 6, Y(v) + 4, (+v.toFixed(3)).toString(), { anchor: 'end' }); }
+  const gw = (W - pad.l - pad.r) / cats.length, bw = Math.min(34, (gw - 16) / series.length - 2);
+  cats.forEach((c, i) => {
+    const gx = pad.l + i * gw + (gw - series.length * (bw + 2)) / 2;
+    txt(svg, pad.l + i * gw + gw / 2, H - 12, c, { anchor: 'middle', fill: C.t2, size: 11.5 });
+    series.forEach((s, j) => { const v = s.v[i]; if (v === null || v === undefined) return;
+      const x = gx + j * (bw + 2), h = Math.max(1, Y(0) - Y(v));
+      const p = el('path', { d: barPath(x, Y(0) - h, bw, h), fill: s.c }, svg);
+      p.addEventListener('mousemove', e => showTip(e, `<b>${c}</b> · ${s.n}<br>${opt.name}: <b>${opt.fmt(v)}</b>`)); p.addEventListener('mouseleave', hideTip);
+      if (opt.labels) txt(svg, x + bw / 2, Y(0) - h - 4, opt.fmt(v), { anchor: 'middle', fill: C.t2, size: 10 }); });
+  });
+}
+function lines(host, series, opt) {
+  host.innerHTML = ''; const W = host.clientWidth, H = opt.h || 250, pad = { l: 42, r: 10, t: 8, b: 30 };
+  const svg = el('svg', { width: W, height: H }, host);
+  const xs = series.flatMap(s => s.x), ys = series.flatMap(s => s.y).filter(v => v !== null);
+  const x0 = 0, x1 = Math.max(...xs); let lo = Math.min(opt.lo ?? 0, ...ys), hi = Math.max(opt.hi ?? 0, ...ys); const sp = (hi - lo) || 1; lo -= sp * .05; hi += sp * .05;
+  const X = x => pad.l + (x - x0) / (x1 - x0 || 1) * (W - pad.l - pad.r), Y = v => pad.t + (hi - v) / (hi - lo) * (H - pad.t - pad.b);
+  const st = nice((hi - lo) / 4); for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) { el('line', { x1: pad.l, x2: W - pad.r, y1: Y(v), y2: Y(v), stroke: Math.abs(v) < 1e-9 ? '#3d3e43' : C.grid }, svg); txt(svg, pad.l - 6, Y(v) + 4, (+v.toFixed(2)).toString(), { anchor: 'end' }); }
+  const xt = nice((x1 - x0) / 6); for (let x = 0; x <= x1; x += xt) txt(svg, X(x), H - 10, `${x} s`, { anchor: 'middle' });
+  series.forEach(s => { const d = s.x.map((x, i) => s.y[i] === null ? null : `${X(x).toFixed(1)},${Y(s.y[i]).toFixed(1)}`).filter(Boolean).join(' L');
+    if (d) el('path', { d: 'M' + d, fill: 'none', stroke: s.c, 'stroke-width': 2, 'stroke-dasharray': s.dash ? '6 4' : '', 'stroke-linejoin': 'round' }, svg); });
+  const cross = el('line', { y1: pad.t, y2: H - pad.b, stroke: '#8a8b90', opacity: 0 }, svg);
+  const hit = el('rect', { x: pad.l, y: pad.t, width: W - pad.l - pad.r, height: H - pad.t - pad.b, fill: 'transparent' }, svg);
+  hit.addEventListener('mousemove', e => { const b = svg.getBoundingClientRect(); const xv = x0 + (e.clientX - b.left - pad.l) / (W - pad.l - pad.r) * (x1 - x0);
+    cross.setAttribute('x1', X(xv)); cross.setAttribute('x2', X(xv)); cross.setAttribute('opacity', 1);
+    showTip(e, `t = ${xv.toFixed(1)} s<br>` + series.map(s => { let k = 0, bd = 1e9; s.x.forEach((x, i) => { if (Math.abs(x - xv) < bd) { bd = Math.abs(x - xv); k = i; } });
+      return `<span class="sw" style="background:${s.c};width:9px;height:9px"></span> ${s.n}: <b>${bd < 0.5 ? fmt(s.y[k]) : '–'}</b> ${opt.unit}`; }).join('<br>')); });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('opacity', 0); hideTip(); });
+}
+function table(id, cols, rows, hl) {
+  document.getElementById(id).innerHTML = `<table><tr>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr>` +
+    rows.map(r => `<tr class="${hl && hl(r) ? 'hl' : ''}">${cols.map(c => `<td${c[2] && c[2](r[c[0]], r) ? ' class="bad"' : ''}>${r[c[0]] ?? '–'}</td>`).join('')}</tr>`).join('') + '</table>';
+}
+function segs(id, opts, cur, cb) {
+  const host = document.getElementById(id); host.innerHTML = '';
+  opts.forEach(([k, lab]) => { const b = document.createElement('button'); b.className = 'seg' + (k === cur ? ' on' : ''); b.textContent = lab;
+    b.onclick = () => { host.querySelectorAll('.seg').forEach(x => x.classList.remove('on')); b.classList.add('on'); cb(k); }; host.appendChild(b); });
+}
+
+// ---------------------------------------------------------------- page
+const K = D.kpi;
+document.getElementById('chips').innerHTML = [`<b>${D.n_runs}</b> closed-loop runs`, `generated <b>${D.generated}</b> from results/metrics.csv`,
+  `default: YOLO (sim + real) · CNN window-κ · <b>scaled</b> yaw`].map(s => `<span class="chip">${s}</span>`).join('');
+document.getElementById('kpis').innerHTML = [
+  ['Lane error in sign slowdowns on curves', `${fmt(K.slow_curve)}<small> cm</small>`, `mean · worst ${fmt(K.slow_curve_max)} cm · scaled yaw`],
+  ['Lane departures (default system)', `${K.c4_departures}<small> / ${K.c4_n} runs</small>`, 'held-out tracks'],
+  ['Red lights run (with YOLO)', `${K.red_ran_yolo}<small> / ${K.red_n_yolo} runs</small>`, `without YOLO (C1 + C2): ${K.red_ran_noyolo} run`],
+  ['YOLO mAP@0.5', `${fmt(K.yolo_sim)}<small> sim</small>`, `${fmt(K.yolo_real)} on the real dataset`],
+  ['CNN curvature error (MAE)', `${fmt(K.cnn_k_rand, 3)}<small> 1/m</small>`, `${fmt(K.cnn_k_osm, 3)} 1/m on real roads`],
+  ['Demo-safe tracks', `${K.demo_safe}<small> / ${K.demo_n}</small>`, 'incl. the B 500 real road'],
+].map(([l, v, s]) => `<div class="kpi"><div class="lab">${l}</div><div class="val">${v}</div><div class="sub">${s}</div></div>`).join('');
+
+const CFG_METRICS = [
+  ['slow_curve', 'Lane error in slowdowns on curves', 'cm', v => fmt(v) + ' cm', 'Mean |lane error| while a sign slows the robot on a bend (lower is better).'],
+  ['mean_ect', 'Mean lane error', 'cm', v => fmt(v) + ' cm', 'Mean distance from the left-lane centre over the lap (lower is better).'],
+  ['max_ect', 'Worst lane error', 'cm', v => fmt(v, 1) + ' cm', 'Largest distance from the lane centre in any of the 15 runs. The lane half-width is ~18–22 cm.'],
+  ['completed_pct', 'Laps completed', '%', v => fmt(v, 0) + ' %', 'Share of runs that finished the lap within 180 s (higher is better). Lost = left the road.'],
+  ['departures', 'Lane departures', '', v => fmt(v, 0), 'Times the robot left its lane, summed over 15 runs.'],
+  ['ran_red', 'Red lights run', '', v => fmt(v, 0), 'Drove through a red light (missed lights included), summed over 15 runs.'],
+  ['over_limit', 'Seconds over the limit / lap', 's', v => fmt(v) + ' s', 'Time above the posted limit + 5 %, per lap (lower is better).'],
+];
+function drawCfg(key) {
+  const m = CFG_METRICS.find(x => x[0] === key);
+  hbars(document.getElementById('cfg-chart'), D.configs.map(c => ({ label: c.name, v: c[key], hl: c.key === 'C4 full (scaled)',
+    extra: `completed ${fmt(c.completed_pct, 0)} % · mean ${fmt(c.mean_ect)} cm · departures ${c.departures} · red run ${c.ran_red}` })), { fmt: m[3], name: m[1] });
+  document.getElementById('cfg-note').textContent = m[4];
+}
+let cfgKey = 'slow_curve'; segs('cfg-ctrl', CFG_METRICS.map(m => [m[0], m[1]]), cfgKey, k => { cfgKey = k; drawCfg(k); });
+
+const YS = [{ k: 'raw', n: 'raw', c: C.s2 }, { k: 'scaled', n: 'scaled (default)', c: C.s1 }, { k: 'curv', n: 'curv', c: C.s3 }];
+let yawKey = 'mean';
+function drawYaw() { const src = yawKey === 'mean' ? D.yaw : D.yaw_max;
+  grouped(document.getElementById('yaw-chart'), D.yaw_tracks.map(t => 'track ' + t), YS.map(s => ({ n: s.n, c: s.c, v: src[s.k] })),
+          { fmt: v => fmt(v) + ' cm', name: yawKey === 'mean' ? 'mean lane error' : 'worst lane error', labels: true }); }
+legend('yaw-legend', YS.map(s => ({ n: s.n, c: s.c })));
+segs('yaw-ctrl', [['mean', 'Mean'], ['max', 'Worst case']], yawKey, k => { yawKey = k; drawYaw(); });
+
+const ROB = [['completed_pct', 'Laps completed (%)', v => fmt(v, 0) + ' %'], ['mean_ect', 'Mean lane error (cm)', v => fmt(v) + ' cm'],
+             ['departures', 'Lane departures', v => fmt(v, 0)], ['ran_red', 'Red lights run', v => fmt(v, 0)], ['over_limit', 'Seconds over limit / lap', v => fmt(v) + ' s']];
+const RS = Object.keys(D.rob).map((n, i) => ({ n, c: [C.s1, C.s3][i] }));
+let robKey = 'completed_pct';
+function drawRob() { const m = ROB.find(x => x[0] === robKey);
+  grouped(document.getElementById('rob-chart'), D.rob_conds.map(c => c.replace('_', ' ').replace('latency ', 'latency ') + (c.startsWith('latency') ? ' ms' : '')),
+          RS.map(s => ({ n: s.n, c: s.c, v: D.rob[s.n].map(r => r[robKey]) })), { fmt: m[2], name: m[1], labels: true }); }
+legend('rob-legend', RS.map(s => ({ n: s.n, c: s.c })));
+segs('rob-ctrl', ROB.map(r => [r[0], r[1]]), robKey, k => { robKey = k; drawRob(); });
+
+const trSel = document.getElementById('tr-track'), sdSel = document.getElementById('tr-seed');
+trSel.innerHTML = D.yaw_tracks.map(t => `<option>${t}</option>`).join(''); sdSel.innerHTML = D.seeds.map(s => `<option>${s}</option>`).join('');
+trSel.value = '2001';
+function drawTraces() {
+  const t = trSel.value, s = sdSel.value, got = YS.map(y => ({ ...y, r: D.traces[`${y.k}|${t}|${s}`] })).filter(y => y.r);
+  legend('tr-legend1', got.map(y => ({ n: y.n + (y.r.lost ? ' (left the road)' : !y.r.completed ? ' (did not finish)' : ''), c: y.c, line: true })));
+  lines(document.getElementById('tr-chart1'), got.map(y => ({ n: y.n, c: y.c, x: y.r.t, y: y.r.e })), { unit: 'cm', lo: -5, hi: 5 });
+  const sc = got.find(y => y.k === 'scaled');
+  legend('tr-legend2', [{ n: 'speed (scaled run)', c: C.s1, line: true }, { n: 'posted limit (truth)', c: C.ref, line: true, dash: true }]);
+  if (sc) lines(document.getElementById('tr-chart2'), [{ n: 'speed', c: C.s1, x: sc.r.t, y: sc.r.v }, { n: 'posted limit', c: C.ref, dash: true, x: sc.r.t, y: sc.r.lim }], { unit: 'm/s', lo: 0, hi: 1 });
+  document.querySelector('#traces .desc').textContent = `Track ${t}, seed ${s}: left = lane error (cm, + = left of the lane centre) per yaw mode; right = speed vs the posted limit for the scaled run. From the saved per-step logs (5 Hz).`;
+}
+trSel.onchange = sdSel.onchange = drawTraces;
+
+table('red-table', [['name', 'config'], ['red_crossings', 'lights passed'], ['red_stops', 'stopped'], ['ran_red', 'ran', v => v > 0], ['missed_red', 'missed'],
+                    ['overrun', 'overrun'], ['dilemma', 'dilemma']], D.configs, r => r.key === 'C4 full (scaled)');
+table('osm-table', [['road', 'road'], ['config', 'config'], ['completed', 'done'], ['mean_ect', 'mean cm'], ['max_ect', 'worst cm', v => v > 20],
+                    ['departures', 'departures', v => v > 0], ['over_limit', 's over limit'], ['ran_red', 'reds run', v => v > 0]], D.osm, r => r.config.includes('default'));
+table('yolo-table', [['model', 'model'], ['sim_map50', 'sim mAP50'], ['sim_map', 'sim mAP50-95'], ['sim_r', 'recall@0.5'], ['sim_p', 'precision@0.5'],
+                     ['real_map50', 'REAL mAP50', v => v < 0.8]], D.yolo.map(r => ({ ...r, ...Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'number' ? v.toFixed(3) : v])) })), r => r.model.includes('sim+real'));
+const YD = Object.keys(D.yolo_dist).map((n, i) => ({ n, c: [C.ref, C.s2, C.s1][i] }));
+legend('yd-legend', YD.map(y => ({ n: y.n, c: y.c })));
+table('cnn-table', [['model', 'CNN'], ['split', 'test set'], ['omega', 'ω RMSE'], ['v', 'v RMSE'], ['kappa', 'κ MAE'], ['within1', 'within 1σ %']],
+      D.cnn, r => r.model.includes('used'));
+function drawYD() { grouped(document.getElementById('yd-chart'), D.yolo_dist_bins, YD.map(y => ({ n: y.n, c: y.c, v: D.yolo_dist[y.n] })), { fmt: v => fmt(v), name: 'recall@0.5 by distance', min: 1, h: 220 }); }
+
+document.getElementById('demo-grid').innerHTML = D.demo.map(d => `<div class="trk ${d.safe ? 'safe' : 'unsafe'}" data-t='${JSON.stringify(d).replace(/'/g, "&#39;")}'>
+  <div class="n">${d.safe ? '✓' : '✕'} ${d.track.replace('osm:', '').replace('_black_forest', ' (DE)').replace('thamarassery_ghat', 'ghat (IN)')}</div>
+  <div class="s">${d.safe ? 'safe' : d.issues.split(';')[0]}</div></div>`).join('');
+document.querySelectorAll('.trk').forEach(n => { const d = JSON.parse(n.dataset.t);
+  n.addEventListener('mousemove', e => showTip(e, `<b>${d.track}</b> · ${d.safe ? 'SAFE' : 'not safe'}<br>lap ${d.lap} s · mean lane error ${d.ect} cm · within limit ${d.comp} %${d.issues ? '<br>' + d.issues : ''}`));
+  n.addEventListener('mouseleave', hideTip); });
+
+const c4 = D.configs.find(c => c.key === 'C4 full (scaled)'), c5 = D.configs.find(c => c.key === 'C5 full (curv)');
+document.getElementById('find-list').innerHTML = [
+  `<b>Scaled yaw is the default.</b> In sign slowdowns on curves it averages ${fmt(K.slow_curve)} cm (worst ${fmt(K.slow_curve_max)} cm) with 0 lane departures; curv yaw left the road in ${15 - Math.round(c5.completed_pct * 15 / 100)} of 15 runs.`,
+  `<b>Sign detection is what makes it safe at lights:</b> ${K.red_ran_noyolo} red lights run without YOLO vs ${K.red_ran_yolo} with it (base runs). Track 2003's light, missed by the earlier YOLO model, is no longer missed.`,
+  `<b>The curvature speed bound is almost never the active limit</b> (${fmt(K.curv_active_pct)} % of the time in C2): on these tracks the CNN's nominal speed is already below it, so C1 ≈ C2 and C5 ≈ C6.`,
+  `<b>Lateral acceleration on the tightest bends:</b> brief peaks above the 0.8 m/s² target in ${K.alat_runs} runs (max ${fmt(K.alat_max)} m/s²). The CNN's curvature is averaged over 0.3–1.3 m, which hides a bend's peak; proposed fix: a "peak curvature ahead" output (an offline check on the saved logs says it would have slowed the robot at 96 % of those moments).`,
+  `<b>Real-road generalisation:</b> the B 500 road is driven cleanly; on the Thamarassery ghat road the CNN misjudges one sharp S-bend and drifts ~43 cm into the oncoming lane (its curvature changes 3–7× faster than any training track).`,
+  `<b>Known stalls are safe failures:</b> on track 2002 the robot sometimes stops slightly past the line, too close to see the light turn green, and waits (${100 - c4.completed_pct.toFixed(0)} % of default runs did not finish); on track 2000 one green light crop is misread as red.`,
+  `<b>Latency:</b> up to 200 ms is tolerated; at 400 ms the 300 ms watchdog keeps the motors off, as designed.`,
+].map(s => `<li>${s}</li>`).join('');
+
+function drawAll() { drawCfg(cfgKey); drawYaw(); drawRob(); drawTraces(); drawYD(); }
+drawAll(); let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawAll, 150); });
+</script>
+</body>
+</html>

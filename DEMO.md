@@ -163,7 +163,11 @@ lane error 2.9–5.5 cm, 0 s over the limit on seed 4 and B 500.
 - Real road: `python scripts/drive.py --road osm:b500_black_forest --rerun_live`
 - Optional, for comparison: `--steer gt` brings back the old ideal-path stand-in steering, labelled on screen.
 
-## 6. Results (2–3 min): `results/report.html`
+## 6. Results (2–3 min): `results/dashboard.html` (interactive) or `results/report.html` (all figures)
+
+Open `results/dashboard.html` in a browser; it works offline. Metric buttons switch the charts, the lap-trace
+selectors pick any test track/seed, and hovering shows exact values. Rebuild it with `python scripts/results_dashboard.py`.
+
 
 297 runs: 9 configurations × 5 held-out tracks × 3 seeds, plus battery sag, lighting shift, 100/200/400 ms latency and
 both OSM roads. Headlines:
@@ -185,7 +189,7 @@ both OSM roads. Headlines:
   - Brief lateral-acceleration peaks on the tightest bends: max 0.85 m/s² vs the 0.8 limit, in 25 of 297 runs. The
     averaged curvature hides the bend peak. Proposed fix: a "peak curvature ahead" output; the saved logs show it
     would have slowed the robot at 96% of those moments.
-  - The CNN predicts curvature on real roads with 0.061 1/m error, vs 0.043 on the training-style tracks.
+  - The CNN predicts curvature on real roads with 0.058 1/m error, vs 0.050 on held-out random tracks.
 - **Hardware link:** the same PWM path drives a real motor through `pi/hil_server.py` (`--hil left`). The calibration
   script is ready; it was tested against a simulated motor so far.
 
