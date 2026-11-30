@@ -18,11 +18,13 @@ Hardware in the loop (pi/hil_server.py running on the Pi):
   HIL runs are always paced to the wall clock. --motor_calib loads a calibration from scripts/calibrate_motor.py.
 
 Supervisor: v_cmd = min(v_user, v_sign, v_curv, v_max) -> slew limit -> v_ref (paper Eq. 5/6 with v_user in place of
-v_nom, as Section III-D allows). omega = v_ref * kappa_pp, forced to 0 while v_sign = 0.
+v_nom, as Section III-D allows). omega forced to 0 while v_sign = 0.
 
-STAND-INS until Phase 4/5 (shown on screen): steering is the expert's pure pursuit on the true centreline, and the
-curvature bound uses the simulator's true curvature 0.3 m ahead (the CNN will supply both later). Everything else
-(YOLO, the latch, slew, IK, Eq. 8/9 PWM, motor model, kinematics) is the real code path.
+Steering (--steer, default cnn): the multi-task CNN (weights/mtcnn_kwin.pt) on the camera ROI, exactly as in run.py's
+default scaled mode: omega = omega_hat * v_ref / v_nom_hat, and the curvature bound uses the CNN's kappa_hat (+ its
+sigma with --uncert off, as in run.py). --steer gt = the old stand-in (the expert's pure pursuit on the true driving
+line + true curvature 0.3 m ahead), labelled on screen. Everything else (YOLO, the latch, slew, IK, Eq. 8/9 PWM, motor
+model, kinematics) is the real code path.
 """
 import argparse
 import math
@@ -67,7 +69,7 @@ def parse_schedule(s):
 
 class DriverSim:
     def __init__(self, seed, split="eval", weights=None, signs="yolo", curv=True, pwm_map="comp", battery_sag=False,
-                 latch_mode="immediate", hil=None, rec=None):
+                 latch_mode="immediate", hil=None, rec=None, steer="cnn", cnn_path=None):
         self.tr, self.world = make_road(seed)
         self.cam = Camera(self.tr, self.world, SignBank(split))
         self.expert = Expert(self.tr, self.world)  # only used for the TRUE posted limit (compliance), not for control
@@ -89,6 +91,11 @@ class DriverSim:
         self.S0 = self.S = self.s
         self.slew = SlewLimiter(jerk=C.JERK_MAX)
         self.latch = SignLatch(latch_mode=latch_mode)
+        self.steer, self.cnn = steer, None
+        if steer == "cnn":
+            from models.mtcnn import load as load_cnn, predict_roi
+            self.cnn, _ = load_cnn(cnn_path or os.path.join(ROOT, "weights", "mtcnn_kwin.pt"))
+            predict_roi(self.cnn, np.zeros((C.ROI_H, C.ROI_W, 3), np.uint8))   # CUDA warm-up
         self.t = 0.0
         self.rows = []
         self.hil, self.rec, self.seq = hil, rec, 0
@@ -109,7 +116,16 @@ class DriverSim:
         reg = self.latch.update(dets, self.t, r.v, v_cmd=self.slew.value)
 
         v_user = user_units * C.ALPHA_SCALE
-        kappa_hat = float(tr.lane_curvature(s_new + C.KAPPA_LABEL_LOOKAHEAD))  # STAND-IN for the CNN's kappa_hat
+        kappa_true = float(tr.lane_curvature(s_new + C.KAPPA_LABEL_LOOKAHEAD))
+        pred, cnn_ms = None, math.nan
+        if self.cnn is not None:
+            from models.mtcnn import predict_roi, roi_from_frame
+            t0 = time.perf_counter()
+            pred = predict_roi(self.cnn, roi_from_frame(img))
+            cnn_ms = 1000 * (time.perf_counter() - t0)
+            kappa_hat = pred["kappa"]
+        else:
+            kappa_hat = kappa_true  # STAND-IN (--steer gt)
         cands = {"driver": v_user, "sign": reg["v_sign"],
                  "curvature": math.sqrt(C.AY_MAX / (abs(kappa_hat) + C.EPS_KAPPA)) if self.curv else math.inf,
                  "vmax": C.V_MAX}
@@ -118,8 +134,11 @@ class DriverSim:
             active = "driver"
         v_cmd = cands[active]
         v_ref = self.slew.step(v_cmd)
-        k_pp = pure_pursuit_curvature(tr, s_new, r.x, r.y, r.theta)  # STAND-IN steering
-        omega = 0.0 if reg["v_sign"] <= 1e-9 else float(np.clip(v_ref * k_pp, -C.OMEGA_MAX, C.OMEGA_MAX))
+        if pred is not None:   # run.py's default "scaled" yaw mode
+            omega_raw = pred["omega"] * v_ref / max(pred["v_nom"], 0.05)
+        else:
+            omega_raw = v_ref * pure_pursuit_curvature(tr, s_new, r.x, r.y, r.theta)  # STAND-IN steering (--steer gt)
+        omega = 0.0 if reg["v_sign"] <= 1e-9 else float(np.clip(omega_raw, -C.OMEGA_MAX, C.OMEGA_MAX))
         wh = command_wheels(v_ref, omega, self.pwm_map)
         hil = self.hil.send(wh["duty_L"], wh["dir_L"], self.seq) if self.hil is not None else None
         self.seq += 1
@@ -136,7 +155,12 @@ class DriverSim:
                             v_meas_L=v_meas, v_sim_L=self.drive.left.v, hil_watchdog_trips=hil.get("watchdog_trips"))
         row = dict(t=self.t, x=r.x, y=r.y, theta=r.theta, s=s_new, S=self.S - self.S0, e_ct=e_ct, user_units=user_units,
                    v_user=v_user, v_sign=reg["v_sign"], latched_limit=reg["limit"], reg_mode=reg["mode"], d_line_est=reg["d_line"],
-                   v_curv=cands["curvature"], kappa_hat_gt=kappa_hat, v_cmd=v_cmd, v_ref=v_ref, active=active,
+                   v_curv=cands["curvature"], kappa_true=kappa_true, v_cmd=v_cmd, steer=self.steer, cnn_ms=cnn_ms,
+                   kappa_true_win=float(np.mean([tr.lane_curvature(s_new + d) for d in np.linspace(0.3, 1.3, 11)])),
+                   a_lat=r.v * r.omega, width=float(tr.width_at(s_new)),
+                   **(dict(v_nom_hat=pred["v_nom"], omega_hat=pred["omega"], kappa_hat=pred["kappa"],
+                           sigma_kappa=pred["sigma_kappa"], consistency_resid=abs(pred["omega"] - pred["v_nom"] * pred["kappa"]))
+                      if pred is not None else dict(kappa_hat_gt=kappa_hat)), v_ref=v_ref, active=active,
                    capped=active != "driver" and v_user > v_cmd + 1e-9, omega_cmd=omega, v_act=r.v, omega_act=r.omega,
                    true_limit_units=true_units, pending=str(reg["pending"]), vL_cmd=wh["vL_cmd"], v_ref_=v_ref, true_limit=true_units * C.ALPHA_SCALE, yolo_ms=yolo_ms,
                    n_dets=len(dets), v_batt=vb, **{k: wh[k] for k in ("duty_L", "duty_R", "dir_L", "dir_R")},
@@ -194,7 +218,8 @@ def bottom_panel(row, events, w=C.CAM_W):
 
 def compose(sim, img, labels, dets, row, show_gt, mp):
     hud = [f"t={row['t']:5.1f}s  v={row['v_act']:.2f} m/s  {row['lights']}  YOLO {row['yolo_ms']:.0f} ms",
-           "steering + curvature bound: GROUND-TRUTH STAND-INS (CNN arrives in Phase 4)"]
+           (f"CNN steering: w^ {row['omega_hat']:+.2f} rad/s  k^ {row['kappa_hat']:+.2f}/m  v_nom^ {row['v_nom_hat']:.2f}  ({row['cnn_ms']:.1f} ms)"
+            if row["steer"] == "cnn" else "steering + curvature bound: GROUND-TRUTH STAND-INS (--steer gt)")]
     cam = draw(img, labels if show_gt else [], hud, dets if sim.model is not None else None)
     left = np.vstack([cam, bottom_panel(row, sim.latch.events)])
     right = mp.render(row["x"], row["y"], row["theta"], row["t"], row["v_act"])
@@ -231,6 +256,9 @@ def main():
     ap.add_argument("--throttle", default=None, help="scripted throttle 't:units,...' (otherwise keyboard)")
     ap.add_argument("--laps", type=float, default=3)
     ap.add_argument("--max_time", type=float, default=600)
+    ap.add_argument("--steer", default="cnn", choices=["cnn", "gt"],
+                    help="cnn = the multi-task CNN steers (scaled mode, as run.py); gt = the old ideal-path stand-in")
+    ap.add_argument("--cnn", default=None, help="CNN weights (default weights/mtcnn_kwin.pt)")
     ap.add_argument("--no_window", action="store_true")
     ap.add_argument("--video", default=None, help="write an mp4 of the panels")
     ap.add_argument("--record", default=None, help="write a Rerun .rrd of the full dashboard (replay: rerun file.rrd)")
@@ -256,7 +284,8 @@ def main():
         import dashboard
         rec = dashboard.Recorder(a.record, {"mode": "DRIVER (W/S throttle)", **{k: v for k, v in vars(a).items() if v not in (None, False)}},
                                  live=a.rerun_live)
-    sim = DriverSim(a.road or a.seed, a.split, a.weights, a.signs, not a.no_curv, a.pwm_map, a.battery_sag, a.latch, hil)
+    sim = DriverSim(a.road or a.seed, a.split, a.weights, a.signs, not a.no_curv, a.pwm_map, a.battery_sag, a.latch, hil,
+                    steer=a.steer, cnn_path=a.cnn)
     mp = MapPanel(sim.tr, sim.world, sim.cam.pyr[0], size=C.CAM_H + PANEL_H)
     sched = parse_schedule(a.throttle) if a.throttle else None
     user = 0.0

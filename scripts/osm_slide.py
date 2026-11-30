@@ -146,8 +146,11 @@ def main(key, run_csv, out=None):
              f"Posted limits from OSM: {lim_txt}",
              f"Traffic signals from OSM: {sum(o['kind'] == 'light' for o in meta['objects'])}",
              f"This run: driver floors it (120); within the limit {100 - over:.1f}% of the time",
+             ("Steering: the CNN, from the camera only" if run.get("steer", pd.Series(["gt"])).iloc[0] == "cnn"
+              else "Steering: ideal path (stand-in, not the CNN)") +
+             f" (max lane error {100 * run.e_ct.abs().max():.1f} cm)",
              "Geometry: OSM centreline, smoothed 12 m along the road",
-             "Lane width is not to scale (the robot's 0.5 m lane)"]
+             "Lane width is not to scale (the robot's 0.4 m lane)"]
     fig.text(0.60, 0.29, "\n".join(facts), fontsize=11.5, color=INK, va="top", linespacing=1.55)
     fig.text(0.03, 0.03, CREDIT, fontsize=11, color=INK2)
     out = out or os.path.join(ROOT, "results", "slides", f"osm_{key}.png")

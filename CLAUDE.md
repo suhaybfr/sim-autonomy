@@ -418,3 +418,10 @@ the converted speed (km/h) and the RPi equation; free to make changes to make th
   violation samples → proposed fix: a peak-|κ|-ahead head (NOT implemented: no re-run time). Curvature bound active 0.1% (C1 = C2, C5 ≈ C6).
 - [x] Phase 6, [x] Phase 7. Remaining: user-facing demo instructions (given in chat 2026-11-30).
 - 2026-11-30 ~19:10: DEMO.md written (track 4 live, B500, driver mode, report, optional ghat failure, safe list, backups demo_t4/demo_b500 .rrd). Pushed to github.com/suhaybfr/sim-autonomy (PRIVATE, branch main); .gitignore excludes .venv, data/{cnn,yolo,real,real_test}, runs/, results/archive_single_lane, results/demo_t7.rrd.
+- **2026-11-30 ~19:30: driver mode now steers with the CNN** (user caught that drive.py still used the pre-Phase-4 GROUND-TRUTH stand-ins:
+  pure pursuit on the true driving line + true κ for the curvature bound). Now `--steer cnn` (default): mtcnn_kwin.pt on the ROI, scaled yaw
+  (omega_hat·v_ref/v_nom_hat), v_curv from κ̂; logs omega_hat/kappa_hat/v_nom_hat/sigma/cnn_ms so the Rerun CNN tab works in driver mode;
+  `--steer gt` keeps the old stand-in (labelled). Checked floor-it seed 4/9/B500 + mixed throttle: 0 departures, max 2.9–5.5 cm.
+  AFFECTED before the fix: results/driver/* evidence from before 19:30 and the OSM slides (driven path was ideal-steered; the ghat slide hid the
+  CNN's 43 cm departure). Slides regenerated from CNN-steered runs and now state the steering source. NOT affected: run.py / Phase 5 / Phase 7 /
+  demo safety (control = YOLO dets + CNN only; ground truth only renders the camera, scores the run, and in the labelled C4-GT config).

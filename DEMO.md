@@ -89,12 +89,16 @@ Result of this exact run: lap 44.4 s, mean lane error 1.95 cm (max 3.59 cm), 0 d
    - **If asked:** at the very start the first sign is sometimes read as "30" from far away for half a second, then
      corrected to 60. That's YOLO at the edge of its range. It errs towards *slower*, so it isn't a violation.
 
-## 5. Driver mode: you drive, it enforces the rules (1–2 min)
+## 5. Driver mode: you drive with W/S, the CNN steers (1–2 min)
 
+Terminal 1:
 ```bash
-python scripts/drive.py --seed 4
+python scripts/drive.py --seed 4 --rerun_live
 ```
-Click the window, then:
+- The camera/map window opens, plus the Rerun dashboard, which shows the CNN live.
+- **Click the camera window** (keys only work when it has focus).
+
+Keys:
 - **W:** +5 units (as on the Pi).
 - **S:** −5 units.
 - **Space:** 0.
@@ -102,14 +106,27 @@ Click the window, then:
 - **G:** show the ground-truth boxes.
 - **Q:** quit.
 
+Terminal 1 also prints every sign and light decision as it happens (e.g. `t=  5.7s  RED LIGHT: STOP at line`).
+
+**Steering is the multi-task CNN, from the camera image only**, in the same scaled mode as the autonomous runs. The
+second line of the HUD shows the CNN live: ω̂, κ̂, v̂_nom and its inference time. You only control the throttle.
 Floor it with W, then show:
 - the robot **caps your speed** at the speed signs;
 - it **stops for the red light and the stop sign** even though you're still asking for full speed.
 
-The HUD shows your request vs the speed actually applied.
-- **Be honest if asked:** in driver mode, the steering and the curvature limit use the simulator's ideal path (labelled
-  on screen). The CNN does the steering in steps 3 and 4.
-- Also works on the real road: `python scripts/drive.py --road osm:b500_black_forest`
+What to show in Rerun:
+- **Multi-task CNN tab:**
+  - "ω LIVE": raw vs scaled ω̂, commanded vs actual;
+  - κ̂ ± σ vs the true curvature;
+  - v̂_nom;
+  - CNN latency (~2 ms).
+- **Perception tab:** the ROI crop the CNN actually sees.
+- **Supervisor tab:** your request (purple) vs v_sign and v_curv, and which one is active.
+
+Checked headless before the demo (seed 4, B 500, seed 9; full throttle and mixed throttle): 0 lane departures, max
+lane error 2.9–5.5 cm, 0 s over the limit on seed 4 and B 500.
+- Real road: `python scripts/drive.py --road osm:b500_black_forest --rerun_live`
+- Optional, for comparison: `--steer gt` brings back the old ideal-path stand-in steering, labelled on screen.
 
 ## 6. Results (2–3 min): `results/report.html`
 
