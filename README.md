@@ -1,10 +1,12 @@
 # sim-autonomy
 
+> **New here? Read [`EXPLAINED.md`](EXPLAINED.md)** (everything explained in plain language, plus evaluator Q&A) and
+> [`DEMO.md`](DEMO.md) (how to demo it).
+
 A software-in-the-loop simulator and research dashboard for the vision-based differential-drive robot
 (YOLO11n sign detector + multi-task road CNN + supervisory speed controller + L298N open-loop PWM).
 
-Status: Phases 0–6 are done, Phase 7 running (simulator, camera, data + YOLO check, driver mode, HIL, real OSM roads, multi-task CNN). The one-command demo (`python run.py --track_seed 7 --yaw curv --record demo.rrd`,
-then `rerun demo.rrd`) arrives with Phases 5–6. See `CLAUDE.md` for the progress checklist.
+Status: all phases (0–7) are done: 297 experiment runs, report, dashboards and demo. Results: `results/dashboard.html`. Project log: `CLAUDE.md`.
 
 ## Setup
 

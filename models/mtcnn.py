@@ -53,7 +53,10 @@ class MTCNN(nn.Module):
                     sigma_kappa=self.kappa_std * torch.exp(0.5 * logvar))
 
 
-def load(path, device="cuda"):
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"   # runtime falls back to CPU without an NVIDIA GPU
+
+
+def load(path, device=DEVICE):
     ck = torch.load(path, map_location=device, weights_only=False)
     m = MTCNN().to(device)
     m.load_state_dict(ck["state_dict"])
@@ -62,7 +65,7 @@ def load(path, device="cuda"):
 
 
 @torch.no_grad()
-def predict_roi(model, roi_bgr, device="cuda"):
+def predict_roi(model, roi_bgr, device=DEVICE):
     """Single ROI (66, 200, 3) uint8 -> dict of floats."""
     x = torch.from_numpy(np.ascontiguousarray(roi_bgr.transpose(2, 0, 1)))[None].to(device)
     out = model(x)

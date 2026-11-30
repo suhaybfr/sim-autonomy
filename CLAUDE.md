@@ -435,3 +435,4 @@ the converted speed (km/h) and the RPi equation; free to make changes to make th
   offline, 0.4 MB): KPI tiles, config bars (7 metrics), yaw modes per track, robustness C4 vs C5, lap traces from the saved logs, red-light and OSM
   tables, YOLO/CNN tables + recall by distance, demo-safe grid, findings. All values computed from results files. NOTE: final CNN (mtcnn_kwin,
   results/phase4/metrics.json): κ MAE 0.050 random / 0.058 OSM, ω RMSE 0.255 / 0.221 (older numbers 0.043/0.061 in chat were from a superseded run).
+- 2026-11-30 ~20:15: EXPLAINED.md (plain-language deep explanation + presentation story + 35 evaluator Q&As; setup/rebuild in an appendix). models/mtcnn.py falls back to CPU when no CUDA (runtime only; training still needs a GPU). scripts/paper_figures.py -> ../paper/fig_*.png.
