@@ -1,0 +1,16 @@
+# environment / caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# generated training data and dataset copies (regenerate: python data/generate.py; real data comes from the Roboflow dataset)
+data/cnn/
+data/yolo/
+data/real/
+data/real_test/
+# ultralytics training outputs (final weights are in weights/)
+runs/
+# superseded single-lane results
+results/archive_single_lane/
+# too large for GitHub (> 50 MB)
+results/demo_t7.rrd

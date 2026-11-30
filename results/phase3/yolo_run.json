@@ -1,0 +1,6 @@
+{
+ "original_sha256": "b5615afb9fdc9fd0ab1ab10f22a6f6cc4186617d048e65586ba86f3e36f1012c",
+ "finetuned": "/home/subab/ann-dl/sim-autonomy/weights/yolo_signs_sim.pt",
+ "threshold": 0.7,
+ "epochs": null
+}

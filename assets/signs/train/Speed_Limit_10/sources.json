@@ -1,0 +1,65 @@
+[
+{
+"file": "0000.png",
+"split": "train",
+"label": "FisheyeCamera_1_00014_png.rf.a8629bab5c5b3e8d7ee8c45e6c054d6d.txt",
+"line": 0,
+"box_h_px": 36.5
+},
+{
+"file": "0001.png",
+"split": "train",
+"label": "FisheyeCamera_1_00015_png.rf.5967b1c7d14e6468a0b6fadd50b21f56.txt",
+"line": 0,
+"box_h_px": 41.5
+},
+{
+"file": "0002.png",
+"split": "train",
+"label": "FisheyeCamera_1_00016_png.rf.27130203ef2317d62bc83ee5c8d1e74d.txt",
+"line": 0,
+"box_h_px": 48.0
+},
+{
+"file": "0003.png",
+"split": "train",
+"label": "FisheyeCamera_1_00017_png.rf.904a7fc37290deb7d63783b81b131bef.txt",
+"line": 0,
+"box_h_px": 56.5
+},
+{
+"file": "0004.png",
+"split": "train",
+"label": "FisheyeCamera_1_00019_png.rf.d3f71ba39d607f99dde51e905713f9b0.txt",
+"line": 2,
+"box_h_px": 32.0
+},
+{
+"file": "0005.png",
+"split": "train",
+"label": "FisheyeCamera_1_00020_png.rf.af3c41ef21961c759729a12699f22016.txt",
+"line": 0,
+"box_h_px": 35.0
+},
+{
+"file": "0006.png",
+"split": "train",
+"label": "FisheyeCamera_1_00021_png.rf.e648c94500af7b2017c4153db98466b5.txt",
+"line": 2,
+"box_h_px": 40.0
+},
+{
+"file": "0007.png",
+"split": "train",
+"label": "FisheyeCamera_1_00022_png.rf.f061467ed950bb8170040491ed58ac61.txt",
+"line": 0,
+"box_h_px": 47.5
+},
+{
+"file": "0008.png",
+"split": "train",
+"label": "FisheyeCamera_1_00023_png.rf.de16541590d8d196e46eb70355ba54f2.txt",
+"line": 2,
+"box_h_px": 58.0
+}
+]

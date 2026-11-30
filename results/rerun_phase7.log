@@ -1,0 +1,274 @@
+== 17:02:00 Phase 7 experiments
+297 runs, 4 in parallel
+FAILED C1_base_2000_s1 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+FAILED C1_base_2001_s1 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+FAILED C1_base_2001_s3 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+FAILED C1_base_2002_s1 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+FAILED C1_base_2002_s2 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+FAILED C1_base_2003_s2 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+  10/297  106 s
+FAILED C1_base_2003_s3 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+FAILED C2_base_2000_s1 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+FAILED C2_base_2001_s1 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+  20/297  176 s
+FAILED C2_base_2001_s3 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+FAILED C2_base_2002_s1 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+FAILED C2_base_2002_s2 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+FAILED C2_base_2003_s2 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+FAILED C2_base_2003_s3 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+  30/297  264 s
+FAILED C3_base_2002_s1 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+  40/297  414 s
+  50/297  527 s
+FAILED C4_base_2002_s3 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+  60/297  752 s
+FAILED C5_base_2001_s2 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+  70/297  941 s
+FAILED C6_base_2001_s2 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+  80/297  990 s
+  90/297  1143 s
+FAILED C7a_base_2001_s2 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+FAILED C7b_base_2001_s2 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+  100/297  1349 s
+  110/297  1349 s
+  120/297  1452 s
+  130/297  1554 s
+  140/297  1672 s
+  150/297  1858 s
+FAILED C4_lighting_shift_2002_s1 s.py", line 7383, in _logical_method
+    res_values = ops.logical_op(lvalues, rvalues, op)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/subab/ann-dl/sim-autonomy/.venv/lib/python3.12/site-packages/pandas/core/ops/array_ops.py", line 441, in logical_op
+    raise TypeError(
+TypeError: Logical ops (and, or, xor) between Pandas objects and dtype-less sequences (e.g. list, tuple) are no longer supported. Wrap the object in a Series, Index, or np.array before operating instead.
+
+  160/297  2039 s
+  170/297  2168 s
+  180/297  2321 s
+  190/297  2530 s
+  200/297  2833 s
+  210/297  3160 s
+  220/297  3333 s
+  230/297  3452 s
+  240/297  3663 s
+  250/297  3821 s
+  260/297  3901 s
+  270/297  4038 s
+  280/297  4447 s
+  290/297  4629 s
+                          completed  mean_abs_ect_cm  slow_curve_mean_abs_ect_cm  sign_compliance_pct  ran_red
+config                                                                                                        
+C1 CNN only (raw)              1.00             1.89                         NaN                84.83      0.0
+C2 +curvature (raw)            1.00             1.89                         NaN                84.83      0.0
+C3 full (raw)                  1.00             1.55                        1.29                98.94      0.0
+C4 full (scaled)               0.93             1.89                        1.43                99.44      0.0
+C4-GT scaled, true signs       1.00             1.83                        1.46                97.44      0.0
+C5 full (curv)                 0.57             5.30                        4.17                99.18      0.0
+C6 full (curv+uncert)          0.57             5.30                        4.17                99.18      0.0
+C7a curv, point-κ λc=0.5       0.14            10.67                       11.72                99.96      0.0
+C7b curv, point-κ λc=0         0.57             9.45                       13.31                98.49      0.0
+== 18:20:03 demo safety
+# Demo-safety list (default: scaled yaw, YOLO sim+real, CNN κ-window)
+
+**SAFE (18/32):** 2, 3, 4, 5, 6, 7, 8, 9, 13, 15, 17, 20, 23, 24, 26, 28, 29, osm:b500_black_forest
+
+| track | safe | lap (s) | mean/max e_ct (cm) | compliance % | red stops | issues |
+|---|---|---|---|---|---|---|
+| 1 | NO | 62.9 | 1.89/3.48 | 93.3 | 1 | sign compliance 93.3% |
+| 2 | yes | 54.6 | 1.92/3.34 | 96.0 | 1 |  |
+| 3 | yes | 96.1 | 1.7/3.19 | 95.1 | 0 |  |
+| 4 | yes | 44.4 | 1.95/3.59 | 100.0 | 2 |  |
+| 5 | yes | 47.8 | 1.75/2.94 | 96.9 | 1 |  |
+| 6 | yes | 54.5 | 1.74/2.83 | 100.0 | 2 |  |
+| 7 | yes | 76.9 | 1.85/4.44 | 98.9 | 0 |  |
+| 8 | yes | 76.8 | 2.31/4.68 | 99.3 | 2 |  |
+| 9 | yes | 63.9 | 1.57/2.84 | 96.8 | 0 |  |
+| 10 | NO | 118.9 | 1.79/4.52 | 94.8 | 0 | sign compliance 94.8% |
+| 11 | NO | 45.5 | 1.68/2.93 | 90.1 | 0 | sign compliance 90.1% |
+| 12 | NO | 59.3 | 6.26/43.85 | 93.6 | 1 | 1 lane departure(s); sign compliance 93.6% |
+| 13 | yes | 47.2 | 1.69/3.02 | 100.0 | 1 |  |
+| 14 | NO | 55.6 | 1.97/3.78 | 90.6 | 1 | sign compliance 90.6% |
+| 15 | yes | 52.3 | 1.91/3.28 | 98.4 | 0 |  |
+| 16 | NO | 45.8 | 1.47/3.15 | 96.2 | 0 | 1 red-light violation(s) (1 missed) |
+| 17 | yes | 44.9 | 1.68/3.13 | 100.0 | 0 |  |
+| 18 | NO | 38.6 | 1.95/3.55 | 88.5 | 0 | sign compliance 88.5% |
+| 19 | NO | 37.5 | 1.85/3.83 | 92.4 | 0 | sign compliance 92.4% |
+| 20 | yes | 49.0 | 2.35/4.11 | 100.0 | 1 |  |
+| 21 | NO | 44.3 | 1.7/2.85 | 90.8 | 0 | sign compliance 90.8% |
+| 22 | NO | 56.0 | 1.9/3.17 | 94.8 | 0 | sign compliance 94.8% |
+| 23 | yes | 38.0 | 1.75/4.87 | 100.0 | 1 |  |
+| 24 | yes | 118.4 | 1.95/3.64 | 98.9 | 2 |  |
+| 25 | NO | 49.3 | 2.04/3.69 | 92.0 | 0 | sign compliance 92.0% |
+| 26 | yes | 135.9 | 1.96/3.56 | 97.1 | 1 |  |
+| 27 | NO | 47.6 | 1.6/3.22 | 93.9 | 2 | sign compliance 93.9% |
+| 28 | yes | 93.8 | 1.93/4.29 | 99.2 | 0 |  |
+| 29 | yes | 46.8 | 1.57/3.3 | 97.4 | 0 |  |
+| 30 | NO | 44.3 | 1.63/3.59 | 94.1 | 0 | sign compliance 94.1% |
+| osm:b500_black_forest | yes | 23.3 | 2.16/4.3 | 100.0 | 0 |  |
+| osm:thamarassery_ghat | NO | 51.7 | 9.54/43.1 | 100.0 | 0 | 1 lane departure(s) |
+== 18:28:56 Phase 7 report
+report: /home/subab/ann-dl/sim-autonomy/results/report.html (0.6 MB), figures in /home/subab/ann-dl/sim-autonomy/results/figures
+== 18:28:59 OSM driver runs + slides
+  t=   0.1s  SIGN 30 seen 2.4 m ahead: applies at the sign
+  t=   0.9s  SIGN 60 seen 2.3 m ahead: applies at the sign
+  t=   2.8s  SIGN 50 seen 3.2 m ahead: applies at the sign
+  t=   4.5s  LIMIT 30 (sign reached)
+  t=   4.7s  LIMIT 60 (sign reached)
+  t=   9.9s  LIMIT 50 (sign reached)
+  t=  10.3s  RED LIGHT: STOP at line (2.52 m)
+  t=  15.1s  GREEN: resume LIMIT 50
+{'sim_time_s': np.float64(22.9), 'laps': np.float64(1.0), 'pct_time_capped': np.float64(90.0), 'capped_by': {'sign': 100.0}, 'sign_compliance_pct': np.float64(100.0), 'over_limit_time_s': np.float64(0.0), 'mean_speed_moving': np.float64(0.445), 'latch_events': 8, 'max_abs_ect_cm': np.float64(3.5)}
+  t=   0.1s  SIGN 30 seen 2.5 m ahead: applies at the sign
+  t=   1.6s  SIGN 80 seen 2.1 m ahead: applies at the sign
+  t=   4.6s  LIMIT 80 (sign reached)
+  t=   4.8s  LIMIT 30 (sign reached)
+{'sim_time_s': np.float64(51.3), 'laps': np.float64(1.0), 'pct_time_capped': np.float64(95.7), 'capped_by': {'sign': 99.5, 'curvature': 0.5}, 'sign_compliance_pct': np.float64(100.0), 'over_limit_time_s': np.float64(0.0), 'mean_speed_moving': np.float64(0.273), 'latch_events': 4, 'max_abs_ect_cm': np.float64(4.2)}
+slide: /home/subab/ann-dl/sim-autonomy/results/slides/osm_b500_black_forest.png
+slide: /home/subab/ann-dl/sim-autonomy/results/slides/osm_thamarassery_ghat.png
+== 18:30:29 demo recording (track 7, default scaled)
+  t=   2.0s  SIGN 110 seen 2.5 m ahead: applies at the sign
+  t=   5.0s  LIMIT 110 (sign reached)
+  t=   5.7s  SIGN 30 seen 3.5 m ahead: applies at the sign
+  t=   9.0s  SIGN 90 seen 2.2 m ahead: applies at the sign
+  t=   9.8s  STOP SIGN: stop for 2 s at line (5.34 m)
+  t=  13.5s  LIMIT 90 (sign reached)
+  t=  13.5s  LIMIT 30 (sign reached)
+  t=  21.4s  STOP served (2 s): resume LIMIT 30
+  t=  21.9s  stop sign left the frame: re-armed
+  t=  22.3s  STOP SIGN: stop for 2 s at line (0.06 m)
+  t=  25.3s  STOP served (2 s): resume LIMIT 30
+  t=  33.7s  stop sign left the frame: re-armed
+  t=  34.7s  RED LIGHT: STOP at line (0.97 m)
+  t=  35.4s  GREEN: resume LIMIT 30
+  t=  55.0s  SIGN 40 seen 3.4 m ahead: applies at the sign
+  t=  63.1s  SIGN 10 seen 3.6 m ahead: applies at the sign
+  t=  65.5s  SIGN 120 seen 2.7 m ahead: applies at the sign
+  t=  69.4s  SIGN 90 seen 1.2 m ahead: applies at the sign
+  t=  71.4s  LIMIT 40 (sign reached)
+  t=  73.6s  LIMIT 90 (sign reached)
+  t=  74.7s  LIMIT 120 (sign reached)
+  t=  75.7s  LIMIT 10 (sign reached)
+{"laps_done": 1.0001112349744883, "completed": true, "lost": false, "sim_time_s": 76.89999999999777, "mean_abs_ect_cm": 1.8475504882412088, "max_abs_ect_cm": 4.444939880987072, "lane_departures": 0, "max_abs_alat": 0.9687655434686547, "pct_alat_over": 0.45513654096228867, "tight_bend_max_alat": 0.9687655434686547, "tight_bend_pct_alat_over": 4.545454545454546, "sign_compliance_pct": 98.89466840052016, "over_limit_s": 0.8500000000000001, "red_crossings": 2, "ran_red": 0, "red_overrun": 0, "dilemma_crossings": 0, "missed_red": 0, "red_stops": 0, "red_stop_dist_m": [], "speed_rmse_cmd_vs_act": 0.010157336767726602, "loop_hz": 28.24333400615353, "watchdog_steps": 0, "slow_curve_s": 14.450000000000001, "slow_curve_mean_abs_ect_cm": 1.384450381586215, "slow_curve_max_abs_ect_cm": 3.0074659474245786, "track": 7, "yaw": "scaled", "cnn": "mtcnn_kwin.pt", "yolo": "yolo_signs_mix.pt", "latch_events": 22, "watchdog_trips": 0}
+1 file verified without error.
+== 18:31:55 done
+exit 0

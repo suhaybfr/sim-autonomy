@@ -1,0 +1,41 @@
+[
+ {
+  "seed": "osm:thamarassery_ghat",
+  "split": "osm",
+  "length": 15.2,
+  "objects": 1,
+  "speed_values": [
+   80
+  ],
+  "rois": 750,
+  "full_frames": 11,
+  "boxes": 11,
+  "steps": 1511,
+  "sim_time": 75.5,
+  "segments": 10,
+  "resets": 7,
+  "offroad_resets": 0,
+  "noisy_frac": 0.413,
+  "wall_s": 22.8
+ },
+ {
+  "seed": "osm:b500_black_forest",
+  "split": "osm",
+  "length": 11.0,
+  "objects": 3,
+  "speed_values": [
+   60,
+   50
+  ],
+  "rois": 750,
+  "full_frames": 115,
+  "boxes": 156,
+  "steps": 1517,
+  "sim_time": 75.8,
+  "segments": 11,
+  "resets": 11,
+  "offroad_resets": 0,
+  "noisy_frac": 0.485,
+  "wall_s": 25.3
+ }
+]

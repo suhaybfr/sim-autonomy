@@ -1,0 +1,23 @@
+[
+{
+"file": "0000.png",
+"split": "test",
+"label": "FisheyeCamera_1_00012_png.rf.544a97392c845a8aaa529bfecd925584.txt",
+"line": 0,
+"box_h_px": 29.5
+},
+{
+"file": "0001.png",
+"split": "test",
+"label": "FisheyeCamera_1_00012_png.rf.544a97392c845a8aaa529bfecd925584.txt",
+"line": 1,
+"box_h_px": 17.0
+},
+{
+"file": "0002.png",
+"split": "test",
+"label": "FisheyeCamera_1_00018_png.rf.50c9e056c88b718119b47b0696ef8d4e.txt",
+"line": 0,
+"box_h_px": 28.0
+}
+]

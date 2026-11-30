@@ -1,0 +1,246 @@
+{
+ "train": {
+  "Green Light": {
+   "candidates": 542,
+   "saved": 250,
+   "min_h": 24,
+   "too_small": 236,
+   "at_image_edge": 12,
+   "failed_quality": 1
+  },
+  "Red Light": {
+   "candidates": 585,
+   "saved": 250,
+   "min_h": 24,
+   "too_small": 249,
+   "at_image_edge": 13,
+   "failed_quality": 19
+  },
+  "Speed Limit 10": {
+   "candidates": 19,
+   "saved": 9,
+   "min_h": 32,
+   "too_small": 10,
+   "at_image_edge": 0,
+   "failed_quality": 0
+  },
+  "Speed Limit 100": {
+   "candidates": 267,
+   "saved": 182,
+   "min_h": 32,
+   "too_small": 18,
+   "at_image_edge": 4,
+   "failed_quality": 63
+  },
+  "Speed Limit 110": {
+   "candidates": 101,
+   "saved": 66,
+   "min_h": 32,
+   "too_small": 32,
+   "at_image_edge": 3,
+   "failed_quality": 0
+  },
+  "Speed Limit 120": {
+   "candidates": 252,
+   "saved": 121,
+   "min_h": 32,
+   "too_small": 11,
+   "at_image_edge": 11,
+   "failed_quality": 109
+  },
+  "Speed Limit 20": {
+   "candidates": 285,
+   "saved": 234,
+   "min_h": 32,
+   "too_small": 34,
+   "at_image_edge": 1,
+   "failed_quality": 16
+  },
+  "Speed Limit 30": {
+   "candidates": 334,
+   "saved": 250,
+   "min_h": 32,
+   "too_small": 33,
+   "at_image_edge": 6,
+   "failed_quality": 35
+  },
+  "Speed Limit 40": {
+   "candidates": 235,
+   "saved": 179,
+   "min_h": 32,
+   "too_small": 12,
+   "at_image_edge": 2,
+   "failed_quality": 42
+  },
+  "Speed Limit 50": {
+   "candidates": 283,
+   "saved": 194,
+   "min_h": 32,
+   "too_small": 48,
+   "at_image_edge": 5,
+   "failed_quality": 36
+  },
+  "Speed Limit 60": {
+   "candidates": 301,
+   "saved": 152,
+   "min_h": 32,
+   "too_small": 32,
+   "at_image_edge": 1,
+   "failed_quality": 116
+  },
+  "Speed Limit 70": {
+   "candidates": 318,
+   "saved": 169,
+   "min_h": 32,
+   "too_small": 39,
+   "at_image_edge": 2,
+   "failed_quality": 108
+  },
+  "Speed Limit 80": {
+   "candidates": 323,
+   "saved": 240,
+   "min_h": 32,
+   "too_small": 29,
+   "at_image_edge": 11,
+   "failed_quality": 43
+  },
+  "Speed Limit 90": {
+   "candidates": 168,
+   "saved": 99,
+   "min_h": 32,
+   "too_small": 56,
+   "at_image_edge": 10,
+   "failed_quality": 3
+  },
+  "Stop": {
+   "candidates": 285,
+   "saved": 226,
+   "min_h": 32,
+   "too_small": 7,
+   "at_image_edge": 2,
+   "failed_quality": 50
+  }
+ },
+ "eval": {
+  "Green Light": {
+   "candidates": 232,
+   "saved": 133,
+   "min_h": 24,
+   "too_small": 89,
+   "at_image_edge": 9,
+   "failed_quality": 1
+  },
+  "Red Light": {
+   "candidates": 202,
+   "saved": 127,
+   "min_h": 24,
+   "too_small": 63,
+   "at_image_edge": 5,
+   "failed_quality": 7
+  },
+  "Speed Limit 10": {
+   "candidates": 3,
+   "saved": 3,
+   "min_h": 16,
+   "too_small": 0,
+   "at_image_edge": 0,
+   "failed_quality": 0
+  },
+  "Speed Limit 100": {
+   "candidates": 98,
+   "saved": 59,
+   "min_h": 32,
+   "too_small": 9,
+   "at_image_edge": 3,
+   "failed_quality": 27
+  },
+  "Speed Limit 110": {
+   "candidates": 38,
+   "saved": 32,
+   "min_h": 32,
+   "too_small": 6,
+   "at_image_edge": 0,
+   "failed_quality": 0
+  },
+  "Speed Limit 120": {
+   "candidates": 104,
+   "saved": 43,
+   "min_h": 32,
+   "too_small": 6,
+   "at_image_edge": 7,
+   "failed_quality": 48
+  },
+  "Speed Limit 20": {
+   "candidates": 102,
+   "saved": 81,
+   "min_h": 32,
+   "too_small": 11,
+   "at_image_edge": 0,
+   "failed_quality": 10
+  },
+  "Speed Limit 30": {
+   "candidates": 134,
+   "saved": 111,
+   "min_h": 32,
+   "too_small": 9,
+   "at_image_edge": 2,
+   "failed_quality": 12
+  },
+  "Speed Limit 40": {
+   "candidates": 108,
+   "saved": 85,
+   "min_h": 32,
+   "too_small": 5,
+   "at_image_edge": 0,
+   "failed_quality": 18
+  },
+  "Speed Limit 50": {
+   "candidates": 121,
+   "saved": 86,
+   "min_h": 32,
+   "too_small": 12,
+   "at_image_edge": 3,
+   "failed_quality": 20
+  },
+  "Speed Limit 60": {
+   "candidates": 121,
+   "saved": 54,
+   "min_h": 32,
+   "too_small": 11,
+   "at_image_edge": 0,
+   "failed_quality": 56
+  },
+  "Speed Limit 70": {
+   "candidates": 131,
+   "saved": 73,
+   "min_h": 32,
+   "too_small": 11,
+   "at_image_edge": 2,
+   "failed_quality": 45
+  },
+  "Speed Limit 80": {
+   "candidates": 117,
+   "saved": 93,
+   "min_h": 32,
+   "too_small": 8,
+   "at_image_edge": 1,
+   "failed_quality": 15
+  },
+  "Speed Limit 90": {
+   "candidates": 72,
+   "saved": 46,
+   "min_h": 32,
+   "too_small": 20,
+   "at_image_edge": 4,
+   "failed_quality": 2
+  },
+  "Stop": {
+   "candidates": 131,
+   "saved": 111,
+   "min_h": 32,
+   "too_small": 8,
+   "at_image_edge": 0,
+   "failed_quality": 12
+  }
+ }
+}
