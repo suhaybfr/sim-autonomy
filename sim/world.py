@@ -4,7 +4,7 @@ Every object stands on the right-hand side of the road (driving direction = incr
 traffic and carries the YOLO class name it should be rendered and labelled as. Stop signs and traffic lights
 have a stop line painted across the road just before them.
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 

@@ -5,7 +5,6 @@ onto it, next to the simulator's top-down view of the same run. Shows that the r
 Output: results/slides/osm_<key>.png (1920x1080). Map tiles (c) OpenStreetMap contributors, fetched once and cached
 (OSM tile usage policy: light use, identifying User-Agent, attribution).
 """
-import io
 import json
 import math
 import os

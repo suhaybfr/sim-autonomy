@@ -3,10 +3,7 @@
 These are real controller functions (used by the expert now and by the closed loop in Phase 5). The PWM maps
 know the calibrated deadzones u_min but NOT the motors' gain mismatch or the battery state.
 """
-import numpy as np
-
 import config as C
-
 
 
 def inverse_kinematics(v, omega, track_width=C.WHEEL_TRACK):
@@ -45,7 +42,7 @@ def speed_to_pwm(v_wheel, side, pwm_map="comp"):
 
 
 def direction_to_pins(direction):
-    """direction -> (IN_a, IN_b) for an L298N channel; 0 = brake (both low), as main.py does on stop."""
+    """direction -> (IN_a, IN_b) for an L298N channel; 0 = both low, and with duty 0 the motor coasts."""
     return {1: (1, 0), -1: (0, 1), 0: (0, 0)}[direction]
 
 

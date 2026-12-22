@@ -24,6 +24,7 @@ Written for Python 3.9+ and gpiozero 2.0 (the Pi's versions in raspberry-pi/requ
 import argparse
 import collections
 import math
+import signal
 import threading
 import time
 
@@ -67,8 +68,13 @@ class HilWheel:
         if self.enc is None:
             return None
         now = time.monotonic() if now is None else now
-        with self.lock:
-            recent = [p for p in self.pulses if now - p <= self.window_s]
+        recent = []
+        with self.lock:                                  # newest first, so we stop early: scanning all 50000 stored pulses
+            for p in reversed(self.pulses):              # every step would hold the lock and make the encoder miss pulses
+                if now - p > self.window_s:
+                    break
+                recent.append(p)
+        recent.reverse()
         if len(recent) >= 2 and recent[-1] > recent[0]:
             return 60.0 * (len(recent) - 1) / self.slots / (recent[-1] - recent[0])
         if len(recent) == 1:
@@ -84,6 +90,8 @@ class HilWheel:
         with self.lock:
             if direction == 0:
                 duty = 0.0
+            if direction != self.direction:
+                self.pwm.value = 0.0                     # never flip direction with the old power still applied
             if direction == 1:
                 self.in1.on(); self.in2.off()           # forward, as main.py
             elif direction == -1:
@@ -96,16 +104,22 @@ class HilWheel:
 
     def stop(self):
         with self.lock:
-            self.pwm.value = 0.0
-            self.in1.off(); self.in2.off()
-            self.duty, self.direction = 0.0, 0
+            self._stop_locked()
+
+    def _stop_locked(self):
+        self.pwm.value = 0.0
+        self.in1.off(); self.in2.off()
+        self.duty, self.direction = 0.0, 0
 
     def _watchdog(self):
         while not self._stop_evt.wait(0.01):
-            last = self.last_cmd
-            if last is not None and time.monotonic() - last > self.watchdog_s and (self.duty > 0 or self.direction != 0):
-                self.stop()
-                self.watchdog_trips += 1
+            with self.lock:                              # check and stop together, or a command arriving between is cancelled
+                late = self.last_cmd is not None and time.monotonic() - self.last_cmd > self.watchdog_s
+                tripped = late and self.direction != 0
+                if tripped:
+                    self._stop_locked()
+                    self.watchdog_trips += 1
+            if tripped:
                 print(f"[hil] watchdog: no command for {self.watchdog_s * 1000:.0f} ms -> motor stopped", flush=True)
 
     def close(self):
@@ -161,7 +175,10 @@ def register_routes(app, wheel):
 
     @app.route("/pulses")
     def pulses():
-        since = float(request.args.get("since", 0.0))
+        try:
+            since = float(request.args.get("since", 0.0))
+        except ValueError as e:
+            return jsonify(ok=False, error=str(e)), 400
         with wheel.lock:
             ts = [p for p in wheel.pulses if p > since]
         return jsonify(ok=True, t_pi=time.monotonic(), slots=wheel.slots, pulses=ts)
@@ -207,6 +224,8 @@ def main():
     ap.add_argument("--mock", action="store_true", help="gpiozero mock pins (PC testing)")
     ap.add_argument("--emulate", action="store_true", help="with --mock: simulated motor+encoder test double")
     a = ap.parse_args()
+    # `kill` or a service stop must also reach the `finally` blocks below, or the PWM pin can stay on with the motor running
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(SystemExit(0)))
     if a.with_camera:
         import camera  # the existing raspberry-pi/camera.py (opens the webcam on import)
         app, wheel, _ = create_app(a.enc_pin, a.slots, a.watchdog_s, a.mock, a.emulate, app=camera.app)

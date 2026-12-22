@@ -1,7 +1,7 @@
 # sim-autonomy
 
-> **New here? Read [`EXPLAINED.md`](EXPLAINED.md)** (everything explained in plain language, plus evaluator Q&A) and
-> [`DEMO.md`](DEMO.md) (how to demo it).
+> **New here?** [`RUN.md`](RUN.md): copy-paste commands to run everything · [`DEMO.md`](DEMO.md): the demo script ·
+> [`EXPLAINED.md`](EXPLAINED.md): everything explained in plain language, plus evaluator Q&A.
 
 A software-in-the-loop simulator and research dashboard for the vision-based differential-drive robot
 (YOLO11n sign detector + multi-task road CNN + supervisory speed controller + L298N open-loop PWM).
@@ -14,16 +14,14 @@ Status: all phases (0–7) are done: 297 experiment runs, report, dashboards and
 cd sim-autonomy
 uv venv --python 3.12 .venv            # the system Python is 3.14; uv fetches 3.12
 VIRTUAL_ENV=.venv uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
-VIRTUAL_ENV=.venv uv pip install numpy opencv-python ultralytics rerun-sdk gpiozero pandas matplotlib pytest scipy pyyaml imageio-ffmpeg
+VIRTUAL_ENV=.venv uv pip install numpy opencv-python ultralytics rerun-sdk gpiozero pandas matplotlib pytest scipy pyyaml imageio-ffmpeg flask networkx
 # exact versions used: requirements.lock.txt
 # sign crops from the Roboflow "Self-Driving Cars" export (train -> assets/signs/train, valid+test -> assets/signs/eval)
 .venv/bin/python -m sim.signs --dataset "../Self-Driving Cars.v4-version-4-prescan-640x640.yolov11"
 .venv/bin/python -m pytest -q tests
-.venv/bin/python scripts/phase1_evidence.py               # -> results/phase1/*.png, summary.csv
-.venv/bin/python scripts/phase2_evidence.py --laps 3      # -> results/phase2/expert_seed7_eval.mp4, montages
-.venv/bin/python scripts/live_view.py --yolo              # live window: camera + map, real time (keys: space +/- y g p s q)
-.venv/bin/python scripts/drive.py                       # DRIVER MODE: you throttle (W/S/Space), the system caps you at signs
-.venv/bin/python scripts/drive.py --road osm:b500_black_forest   # drive a real OpenStreetMap road (also osm:thamarassery_ghat)
+.venv/bin/python demo.py                                 # THE DEMO: open http://127.0.0.1:8050 and press a scenario
+.venv/bin/python scripts/drive.py --seed 4 --web         # driver mode: you set the speed (W/S/Space), the car enforces the rules
+.venv/bin/python run.py --road osm:b500_black_forest --web   # a real OpenStreetMap road (also osm:thamarassery_ghat)
 .venv/bin/python scripts/osm_slide.py b500_black_forest results/driver/osm_b500_floor_it.csv   # real map + driven path slide
 .venv/bin/python train.py                                # Phase 4 CNNs -> weights/mtcnn*.pt, results/phase4/
 .venv/bin/python run.py --track_seed 7 --record demo.rrd   # closed loop (default yaw = scaled) + Rerun recording; then: rerun demo.rrd
@@ -36,7 +34,7 @@ VIRTUAL_ENV=.venv uv pip install numpy opencv-python ultralytics rerun-sdk gpioz
 On the Pi, copy `pi/hil_server.py` next to `raspberry-pi/main.py` and run it instead of main.py:
 `python hil_server.py --enc_pin 24 --slots 20` (LM393 speed sensor optional; watchdog stops the motor after 300 ms without commands).
 On the laptop: `python scripts/calibrate_motor.py --pi_url http://192.168.1.22:5000 --battery_v 6.2`, then
-`python scripts/drive.py --hil left --motor_calib results/hil/calib_left.json --rerun spawn`.
+`python scripts/drive.py --hil left --motor_calib results/hil/calib_left.json --rerun_live`.
 Test without hardware: `python pi/hil_server.py --mock --enc_pin 24 --emulate --host 127.0.0.1 --port 5055`.
 
 Road data © OpenStreetMap contributors (ODbL).
@@ -78,9 +76,16 @@ sim/signs.py       dataset crop extraction + SignBank(split)   (train crops neve
 sim/camera.py      pinhole renderer (remap ground + warpPerspective signs), auto GT labels, Photometric
 sim/video.py       mp4 -> H.264 transcode
 sim/overlay.py     GT/YOLO box + HUD drawing (shared by the video and the live viewer)
-scripts/live_view.py  live real-time viewer of the expert drive
-scripts/drive.py   driver mode (Pi-style W/S throttle, YOLO sign latch caps the speed)
-control/regulatory.py  Pi sign parsing + debounce + latch (immediate | range: stop at the line, limits apply at the sign)
+demo.py            the demo page: scenario buttons, throttle, cut-the-link and dusk switches
+run.py             THE control loop: see -> decide -> move -> log. Everything else calls this
+scripts/drive.py   driver mode: the same loop, with your throttle in place of the CNN's speed
+webdash.py, web/   the demo page's server, and the page itself (index.html, style.css, app.js, charts.js)
+sim/car.py         the simulated car on its road + the ground truth that grades it
+sim/viewer.py      window, web page, Rerun and video output (never affects the driving)
+control/regulatory.py  the sign latch: debounce -> latch -> range -> lost light -> stop sign
+control/supervisor.py  speed = smallest limit; turn rate = the CNN's path at the current speed
+pi/speed_control/  bug-fixed copy of the original Pi robot code (see its README)
+pi/hil_server.py   lets the simulator drive the real left motor
 control/actuation.py  IK, Eq. 8 saturation, slew limiter, Eq. 9 / Pi-linear PWM maps
 weights/yolo_signs.pt copy of the deployed detector (original folders untouched)
 ```

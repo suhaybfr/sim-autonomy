@@ -222,3 +222,11 @@ def test_far_green_does_not_release_a_red_stop():
     assert s["mode"] == "red"
     s = feed(L, [det("Green Light", h=108)], 3, t0=2.0, v=0.0)         # the near light turns green
     assert s["mode"] == "normal"
+
+
+def test_lower_limit_wins_when_two_signs_are_confirmed_together():
+    for order in ((30, 80), (80, 30)):
+        L = SignLatch()
+        for i in range(3):
+            L.update([dict(name=f"Speed Limit {v}", conf=0.9, box=[100 + v, 100, 160 + v, 160]) for v in order], i * C.DT, 0.5)
+        assert L.limit == 30

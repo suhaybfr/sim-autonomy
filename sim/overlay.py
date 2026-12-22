@@ -55,8 +55,10 @@ def yolo_detections(model, img, conf=C.YOLO_CONF):
 
 
 class MapPanel:
-    def __init__(self, track, world, tex, size=C.CAM_H):
+    def __init__(self, track, world, tex=None, size=C.CAM_H):
         self.track, self.world, self.size = track, world, size
+        if tex is None:
+            tex = world.paint_stop_lines(track.render_texture())
         self.k = size / C.ARENA  # px per metre
         base = cv2.resize(tex, (size, size), interpolation=cv2.INTER_AREA)
         self.base = (base * 0.75 + 255 * 0.25).astype(np.uint8)  # lighten so overlays read
@@ -116,3 +118,32 @@ def pwm_text(row):
     pi_duty = min(1.0, kmh(row.get("v_ref", 0.0)) / C.X_MAX)
     return (f"Pi: duty = speed/120 = {kmh(row.get('v_ref', 0.0)):.0f}/120 = {pi_duty:.2f} | "
             f"Eq.9 L: {u:.2f}+(1-{u:.2f})*{abs(v_l):.2f}/{C.V_MAX:.0f} = {row.get('duty_L', 0.0):.2f}")
+
+
+PANEL_H = 120
+
+
+def driver_panel(row, events, w=C.CAM_W):
+    """Driver mode: what you asked for, what the car allowed, and why."""
+    p = np.full((PANEL_H, w, 3), 24, np.uint8)
+    text = lambda s, y, size, colour, x=8: cv2.putText(p, s, (x, y), cv2.FONT_HERSHEY_SIMPLEX, size, colour, 1, cv2.LINE_AA)
+    why = {"sign": f"SIGN ({row['reg_text']})", "curvature": "BEND", "vmax": "TOP SPEED", "watchdog": "LOST LINK"}.get(row["active"], "")
+    asked = f"YOU {row['user_units']:.0f} km/h-eq ({row['v_user']:.2f} m/s) -> "
+    if row["capped"]:
+        text(asked + f"CAPPED by {why}", 24, 0.55, (60, 60, 255))
+    else:
+        text(asked + "OK, within limits", 24, 0.55, (90, 220, 90))
+    x0, x1 = 120, w - 20
+    at = lambda v: x0 + int((x1 - x0) * min(max(v, 0), 1))
+    for y, v, colour, label in ((36, row["v_user"], (230, 140, 40), "you"), (52, row["v_ref"], (90, 220, 90), "commanded"),
+                                (68, row["v_act"], (235, 235, 235), "actual")):
+        text(label, y + 9, 0.42, (220, 220, 220))
+        cv2.rectangle(p, (x0, y), (x1, y + 10), (60, 60, 60), -1)
+        cv2.rectangle(p, (x0, y), (at(v), y + 10), colour, -1)
+    for v, colour in ((row["v_sign"], (60, 60, 255)), (1.0 if np.isnan(row["v_curv"]) else row["v_curv"], (40, 200, 230))):
+        cv2.line(p, (at(v), 32), (at(v), 82), colour, 2)
+    text("red = sign limit, yellow = bend limit", 80, 0.34, (170, 170, 170), x1 - 300)
+    text(f"actual {speed_text(row['v_act'])}   {pwm_text(row)}", 96, 0.36, (200, 220, 255))
+    if events:
+        text(f"last event t={events[-1][0]:.1f}s: {events[-1][1]}", 114, 0.42, (200, 200, 120))
+    return p

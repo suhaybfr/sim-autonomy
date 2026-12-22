@@ -26,12 +26,11 @@ sys.path.insert(0, ROOT)
 
 import networkx as nx
 import numpy as np
-from scipy.interpolate import splev, splprep
 from scipy.spatial import cKDTree
 
 import config as C
 from sim.track import Track
-from sim.world import RoadObject, World
+from sim.world import World
 
 RAW = os.path.join(ROOT, "data", "osm", "raw")
 OUT = os.path.join(ROOT, "data", "osm")

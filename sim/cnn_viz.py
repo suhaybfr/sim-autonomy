@@ -69,7 +69,7 @@ def _tag(img, text, org, col):
     cv2.putText(img, text, (x, y), cv2.FONT_HERSHEY_SIMPLEX, 0.42, col, 1, cv2.LINE_AA)
 
 
-def draw_cnn(img, row, track=None, truth=False, l_max=2.2):
+def draw_cnn(img, row, track=None, truth=False, l_max=2.2, labels=True):
     """Return a copy of img with the CNN's predictions drawn on the road. row needs omega_hat, v_nom_hat, kappa_hat."""
     out = img.copy()
     if row.get("omega_hat") is None or row.get("kappa_hat") is None:
@@ -77,9 +77,10 @@ def draw_cnn(img, row, track=None, truth=False, l_max=2.2):
     H, W = out.shape[:2]
     # CNN input strip
     y0 = C.ROI_Y0
-    for xx in range(0, W, 14):
-        cv2.line(out, (xx, y0), (min(xx + 7, W - 1), y0), (200, 200, 200), 1)
-    _tag(out, f"CNN input: rows {y0}-{H} -> {C.ROI_W}x{C.ROI_H}", (W, y0 + 16), (220, 220, 220))
+    if labels:
+        for xx in range(0, W, 14):
+            cv2.line(out, (xx, y0), (min(xx + 7, W - 1), y0), (200, 200, 200), 1)
+        _tag(out, f"CNN input: rows {y0}-{H} -> {C.ROI_W}x{C.ROI_H}", (W, y0 + 16), (220, 220, 220))
 
     l = np.linspace(0.0, l_max, 60)
     k_steer = float(row["omega_hat"]) / max(float(row["v_nom_hat"]), 0.05)
@@ -113,7 +114,8 @@ def draw_cnn(img, row, track=None, truth=False, l_max=2.2):
         cv2.polylines(out, [uvr[ok].round().astype(np.int32)], False, STEER_BGR, 2, cv2.LINE_AA)
         far = uvl[ok][-1]
         r_txt = "straight" if abs(k_steer) < 0.05 else f"{'left' if k_steer > 0 else 'right'} R {1 / abs(k_steer):.1f} m"
-        _tag(out, f"CNN steer: w^ {row['omega_hat']:+.2f} rad/s ({r_txt})", (far[0] - 40, far[1] - 12), STEER_BGR)
+        if labels:
+            _tag(out, f"CNN steer: w^ {row['omega_hat']:+.2f} rad/s ({r_txt})", (far[0] - 40, far[1] - 12), STEER_BGR)
 
     # road curvature: dotted arc
     rc = arc(k_road, l)
@@ -122,6 +124,8 @@ def draw_cnn(img, row, track=None, truth=False, l_max=2.2):
         if okr[i] and 0 <= uv[i, 0] < W and 0 <= uv[i, 1] < H:
             cv2.circle(out, tuple(np.round(uv[i]).astype(int)), 3, ROAD_BGR, -1, cv2.LINE_AA)
     sig = row.get("sigma_kappa")
+    if not labels:
+        return out
     _tag(out, f"CNN road curvature k^ {k_road:+.2f} /m" + (f" (sigma {sig:.2f})" if sig is not None else "")
          + f"   v_nom^ {row['v_nom_hat']:.2f} m/s", (6, H - 10), ROAD_BGR)
     if truth and track is not None:

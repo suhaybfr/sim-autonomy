@@ -8,40 +8,28 @@ A ~10-minute demo built only from runs that were checked to be clean. Every numb
 
 ---
 
-## Live web dashboard (works with every command in this guide)
+## The demo page (start here)
 
-Add `--web` to any `run.py` or `scripts/drive.py` command, then open **http://127.0.0.1:8050** in a browser:
 ```bash
-python scripts/drive.py --seed 4 --web          # you drive (W/S/Space work in the browser tab too), the CNN steers
-python run.py --track_seed 4 --web              # fully autonomous
+python demo.py
 ```
-What's on the page, all live from the simulation step:
-- **Camera:** YOLO's boxes plus **the CNN's own visual output**, drawn on the road:
-  - blue ribbon = the path the CNN steers along (curvature ω̂/v̂_nom);
-  - aqua dots = the road curve the CNN predicts (κ̂);
-  - dashed line = the strip of the image the CNN sees.
-- **"Now" tiles:** speed in km/h-eq, your request, posted limit, CNN turn command, CNN curvature (± σ, with the true
-  value and the error), actual turn rate, lane offset, heading error, PWM duty, and the current decision (red light /
-  stop sign / speed limit).
-- **Direction panel:** a top-down view of the CNN's steering path vs the robot's actual path vs the real lane ahead.
-- **Steering dial:** CNN command vs raw CNN output vs actual turn rate.
-- **What the networks see:** the 200×66 CNN input strip and the map.
-- **Live charts (last 20 s):**
-  - turn rate (raw ω̂ / scaled command / actual);
-  - curvature (CNN steering / CNN road κ̂ ± σ / actual / true road);
-  - speed (every cap: sign, CNN, driver, posted limit);
-  - lane position;
-  - PWM duty;
-  - inference latency.
+Open **http://127.0.0.1:8050** and press a scenario. Each one is the live control loop, not a recording.
 
-  Hover a chart for exact values; **Freeze charts** pauses them so you can explain a moment.
-- **The sign and light decision log.**
+| Button | What happens | What to say |
+|---|---|---|
+| **Drive through town** | Red light (~6 s), stop sign (~20 s), 70 limit (~33 s) | "One camera, no map, no human." |
+| **Stop a speeding driver** | You hold 120. It stops at the red light anyway | "You ask for 120, the car allows 0. That is speed assistance." |
+| **A real road in Germany** | The B 500, from OpenStreetMap | "It never saw this road in training." |
+| **Where it still fails** | Misses a red light at ~39 s, and the page says so | "This is why it isn't on a real road yet." |
 
-When the run ends, the page stays up, so you can walk through the charts. Press Ctrl+C in the terminal to close it.
-`--web 8051` picks another port. You can use it alongside `--rerun_live`, or instead of it.
+**Best moment:** while it is moving, press **Cut the camera link**. The motors stop within 0.3 seconds. Press it again and it drives on.
 
-The same CNN overlay is also drawn in the camera windows and in Rerun's camera view. In driver mode, **G** also draws
-the true lane centre (white dashes), for comparison only.
+**Turn on dusk** darkens the camera while driving. In the driver scenario use the slider or W / S / Space.
+
+The cards under the camera light up when that skill is in use, and link it to its real-world job. For technical questions, open
+**Engineering view**: the CNN's input, its planned path against the true lane, live charts and the decision log.
+
+`--web` on `run.py` or `scripts/drive.py` shows the same page for any other track, without the scenario buttons.
 
 ## 0. The day before (5 min, do this once)
 
@@ -161,7 +149,6 @@ What to show in Rerun:
 Checked headless before the demo (seed 4, B 500, seed 9; full throttle and mixed throttle): 0 lane departures, max
 lane error 2.9–5.5 cm, 0 s over the limit on seed 4 and B 500.
 - Real road: `python scripts/drive.py --road osm:b500_black_forest --rerun_live`
-- Optional, for comparison: `--steer gt` brings back the old ideal-path stand-in steering, labelled on screen.
 
 ## 6. Results (2–3 min): `results/dashboard.html` (interactive) or `results/report.html` (all figures)
 

@@ -4,7 +4,6 @@
 Reads results/metrics.csv + per-run logs (experiments.py), results/phase3 (YOLO) and results/phase4 (CNN).
 """
 import base64
-import io
 import json
 import os
 import re

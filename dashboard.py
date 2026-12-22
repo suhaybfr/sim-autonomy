@@ -15,7 +15,7 @@ import rerun.blueprint as rrb
 
 import config as C
 from models.mtcnn import roi_from_frame
-from sim.overlay import kmh, pwm_text, speed_text
+from sim.overlay import pwm_text, speed_text
 
 MAP_PX = 1000                        # map background resolution (px for the 10 m arena)
 K = MAP_PX / C.ARENA                 # px per metre

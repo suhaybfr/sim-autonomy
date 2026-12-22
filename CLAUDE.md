@@ -436,3 +436,11 @@ the converted speed (km/h) and the RPi equation; free to make changes to make th
   tables, YOLO/CNN tables + recall by distance, demo-safe grid, findings. All values computed from results files. NOTE: final CNN (mtcnn_kwin,
   results/phase4/metrics.json): κ MAE 0.050 random / 0.058 OSM, ω RMSE 0.255 / 0.221 (older numbers 0.043/0.061 in chat were from a superseded run).
 - 2026-11-30 ~20:15: EXPLAINED.md (plain-language deep explanation + presentation story + 35 evaluator Q&As; setup/rebuild in an appendix). models/mtcnn.py falls back to CPU when no CUDA (runtime only; training still needs a GPU). scripts/paper_figures.py -> ../paper/fig_*.png.
+- 2026-12-22: **refactor** (user: cleaner, shorter, explainable; demo should show real-world use). ONE control loop: run.py::run(); scripts/drive.py is
+  that loop with a Throttle; sim/car.py (pose + truth), sim/viewer.py (window/web/Rerun/video). control/regulatory.py split into 5 named steps.
+  Verified: logs bit-identical to the old code on 4 reference runs; old vs new latch identical on 1.2M fuzzed steps. One behaviour change:
+  two speed limits readable in the same frame -> the LOWER one wins (was random set order). Removed: --steer gt, drive.py --split/--signs, and
+  scripts phase1/2_evidence, smoothing_compare, live_view, after_training.sh, rerun_phase7.sh (in git history).
+- **Demo page**: demo.py + webdash.py + web/{index.html,style.css,app.js,charts.js}. Story first, engineering view folded. New log column crossed_red.
+- **Pi code**: pi/hil_server.py fixed (SIGTERM stops the motor, watchdog race, slow rpm scan, power off before a direction flip); pi/speed_control/ = bug-fixed
+  copy of the original robot code (original untouched). Tests: tests/test_pi.py (mock pins only, NOT run on the real Pi).

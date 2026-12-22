@@ -32,7 +32,9 @@ def test_flip_augmentation_negates_omega_and_kappa():
             assert row[10] > row[-10]
 
 
-@pytest.mark.skipif(not os.path.exists(os.path.join(ROOT, "weights", "mtcnn_kwin.pt")), reason="not trained")
+@pytest.mark.skipif(not (os.path.exists(os.path.join(ROOT, "weights", "mtcnn_kwin.pt"))
+                         and os.path.exists(os.path.join(ROOT, "data", "cnn", "test", "track_1034.npz"))),
+                    reason="needs the trained weights and the generated data (python data/generate.py)")
 def test_trained_checkpoint_roundtrip():
     m, ck = load(os.path.join(ROOT, "weights", "mtcnn_kwin.pt"), device="cpu")
     assert ck["kappa_label"] == "window" and ck["sigma_temperature"] > 0

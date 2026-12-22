@@ -7,7 +7,6 @@
   fig_speed.png    copy of results/figures/speed_profile_lap.png (one full lap, C4)
   fig_osm.png      the B 500 slide (OpenStreetMap map + driven path + sim view), cropped
 """
-import json
 import os
 import shutil
 import sys
@@ -30,7 +29,7 @@ def fig_camera():
     from models.mtcnn import load, predict_roi, roi_from_frame
     from sim.camera import Camera
     from sim.cnn_viz import draw_cnn
-    from sim.overlay import draw, yolo_detections
+    from sim.overlay import yolo_detections
     from sim.roads import make_road
     from sim.signs import SignBank
     from ultralytics import YOLO

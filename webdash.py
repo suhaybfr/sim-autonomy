@@ -1,161 +1,201 @@
-"""Live localhost telemetry dashboard (Flask + Server-Sent Events + MJPEG), for run.py and scripts/drive.py --web.
+"""The demo web page's server (localhost only). It shows what the loop just did; it never changes how the car drives,
+except through the controls on the page: throttle (driver mode), dusk, and cutting the vision link.
 
-    python scripts/drive.py --seed 4 --web          # then open http://127.0.0.1:8050
-    python run.py --track_seed 4 --web
+    run.py --web / scripts/drive.py --web    show one run
+    demo.py                                  adds the scenario buttons
 
-Every number on the page is the row the simulation step just logged (real CNN/YOLO inference, controller, motor model);
-the page only plots it. The camera stream carries YOLO's boxes and the CNN's predicted path / road curvature
-(sim/cnn_viz.py). The top-down "direction" panel compares, in the robot's frame:
-  CNN steering path (arc of curvature omega_hat / v_nom_hat), the path the robot is ACTUALLY turning on
-  (omega_act / v_act) and the TRUE lane ahead (ground truth, shown for comparison only; never used for control).
-Driver mode: W / S / Space also work in the browser tab (sent to the same throttle as the window keys).
+Server -> page: /stream (JSON, every step) and three image streams. Page -> server: POST /control.
 """
 import json
 import logging
 import math
 import os
 import threading
-import time
 from collections import deque
 
 import cv2
 import numpy as np
+from flask import Flask, Response, request, send_from_directory
+from werkzeug.serving import make_server
 
 import config as C
+from models.mtcnn import roi_from_frame
+from sim.cnn_viz import draw_cnn, world_to_robot
+from sim.overlay import draw
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-KEYS = ("t", "x", "y", "theta", "e_ct", "e_psi", "width", "v_act", "v_ref", "v_cmd", "v_user", "v_sign", "v_curv", "v_nom_hat",
-        "omega_hat", "omega_cmd", "omega_act", "kappa_hat", "sigma_kappa", "kappa_true", "kappa_true_win", "true_limit",
-        "true_limit_units", "latched_limit", "reg_mode", "reg_text", "active", "duty_L", "duty_R", "vL_cmd", "vR_cmd",
-        "yolo_ms", "cnn_ms", "loop_ms", "a_lat", "n_dets", "lights", "user_units", "v_batt", "watchdog", "steer", "laps")
+WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+FIELDS = ("t e_ct e_psi width laps v_act v_ref v_cmd v_user v_sign v_curv v_nom_hat omega_hat omega_cmd omega_act kappa_hat "
+          "sigma_kappa kappa_true_win true_limit true_limit_units latched_limit reg_mode reg_text active capped duty_L duty_R "
+          "yolo_ms cnn_ms a_lat n_dets lights user_units v_batt watchdog lost crossed_red").split()
 
 
-def _clean(v):
-    if isinstance(v, (np.floating, float)):
-        v = float(v)
-        return None if (math.isnan(v) or math.isinf(v)) else round(v, 5)
-    if isinstance(v, (np.integer,)):
-        return int(v)
-    if isinstance(v, (np.bool_,)):
-        return bool(v)
-    return v
+def plain(value):
+    """numpy value -> something JSON can hold (no NaN or infinity)."""
+    value = value.item() if isinstance(value, np.generic) else value
+    if isinstance(value, float):
+        return round(value, 5) if math.isfinite(value) else None
+    return value
+
+
+def jpeg(image, quality=80):
+    return cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, quality])[1].tobytes()
+
+
+def lane_ahead(road, row):
+    """The true lane for the next 2 m, seen from the car. Drawn for comparison only."""
+    s = row["s"] + np.linspace(-0.3, 2.0, 24)
+    if not road.periodic:
+        s = np.clip(s, 0, road.length)
+    centre, heading = np.asarray(road.drive_point(s)), np.asarray(road.heading(s))
+    side = np.stack([-np.sin(heading), np.cos(heading)], 1) * np.asarray(road.width_at(s))[:, None] / 2
+    from_car = lambda points: np.round(world_to_robot(points, row["x"], row["y"], row["theta"]), 4).tolist()
+    return dict(centre=from_car(centre), left=from_car(centre + side), right=from_car(centre - side))
+
+
+class Impact:
+    """Counts what the system did for the driver. Every number is an event that happened in this run."""
+    QUIET_S = 1.5          # the same reason again within this time is still the same event
+
+    def __init__(self):
+        self.counts = dict(ran_red=0, red=0, stop=0, limit=0, bend=0, link=0, lane=0)
+        self.held_back_s = 0.0
+        self.last_seen = {}
+
+    def update(self, row):
+        reasons = {"ran_red": row["crossed_red"] and row["reg_mode"] != "red", "link": row["watchdog"], "red": row["reg_mode"] == "red", "stop": row["reg_mode"] == "stop",
+                   "limit": row["active"] == "sign" and row["reg_mode"] == "normal" and row["v_sign"] < C.V_MAX,
+                   "bend": row["active"] == "curvature", "lane": abs(row["e_ct"]) > row["width"] / 2}
+        for name, happening in reasons.items():
+            if happening:
+                if row["t"] - self.last_seen.get(name, -math.inf) > self.QUIET_S:
+                    self.counts[name] += 1
+                self.last_seen[name] = row["t"]
+        self.held_back_s += C.DT * bool(row.get("capped"))
 
 
 class WebDash:
-    def __init__(self, meta, port=8050, host="127.0.0.1"):
-        from flask import Flask, Response, request, send_file
-        from werkzeug.serving import make_server
+    def __init__(self, port=8050, host="127.0.0.1", scenarios=()):
+        self.scenarios = list(scenarios)           # [{id, title, text}] shown as buttons
+        self.changed = threading.Condition()
+        self.images = dict(cam=None, roi=None, map=None)
+        self.run_id, self.status, self.chosen = 0, "ready", None
+        self.throttle = self.switches = None
+        self.begin({})
+        self.status = "ready"
         logging.getLogger("werkzeug").setLevel(logging.ERROR)
-        self.meta = {k: (str(v) if not isinstance(v, (int, float, str, bool)) else v) for k, v in meta.items()}
-        self.meta.update(v_max=C.V_MAX, x_max=C.X_MAX, omega_max=C.OMEGA_MAX, ay_max=C.AY_MAX, alpha_scale=C.ALPHA_SCALE)
-        self.cond = threading.Condition()
-        self.rows = deque(maxlen=400)
-        self.seq = 0
-        self.jpg = {"cam": None, "roi": None, "map": None}
-        self.events, self.lane = [], None
-        self.status = "running"
-        self.keys = deque()
+        server = make_server(host, port, self._routes(), threaded=True)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.url = f"http://{host}:{port}"
+        print(f"open {self.url} in a browser")
+
+    # ---------------------------------------------------------------- called by the driving loop
+    def begin(self, info, throttle=None, switches=None):
+        """A new run starts: forget the old one."""
+        with self.changed:
+            self.run_id += 1
+            self.info = {k: str(v) if isinstance(v, (list, tuple, dict)) else v for k, v in info.items()}
+            self.throttle, self.switches = throttle, switches
+            self.rows, self.count = deque(maxlen=400), 0
+            self.events, self.lane, self.impact, self.status = [], None, Impact(), "running"
+            self.changed.notify_all()
+
+    def push(self, frame, dets, row, road, events, map_img=None):
+        cam = jpeg(draw(draw_cnn(frame, row, labels=False), [], [], dets))
+        roi = jpeg(roi_from_frame(frame), 90)
+        map_jpeg = jpeg(map_img, 75) if map_img is not None else None
+        lane = lane_ahead(road, row)
+        with self.changed:
+            self.count += 1
+            self.impact.update(row)
+            self.rows.append((self.count, {k: plain(row[k]) for k in FIELDS if k in row}))
+            self.images.update(cam=cam, roi=roi, **(dict(map=map_jpeg) if map_jpeg else {}))
+            self.lane, self.events = lane, [[round(t, 1), text] for t, text in events[-14:]]
+            self.changed.notify_all()
+
+    def finish(self, status="finished"):
+        with self.changed:
+            self.status = status
+            self.changed.notify_all()
+
+    def wait_for_choice(self):
+        """demo.py: block until a scenario button is pressed."""
+        with self.changed:
+            while self.chosen is None:
+                self.changed.wait(1.0)
+            chosen, self.chosen = self.chosen, None
+        return chosen
+
+    # ---------------------------------------------------------------- the web side
+    def _snapshot(self, run_id, last):
+        """Everything the page has not seen yet."""
+        new_run = run_id != self.run_id
+        rows = [row for n, row in self.rows if new_run or n > last]
+        data = dict(run=self.run_id, status=self.status, rows=rows, events=self.events, lane=self.lane,
+                    impact=dict(self.impact.counts, held_back_s=round(self.impact.held_back_s, 1)),
+                    throttle=self.throttle.units if self.throttle else None,
+                    switches=vars(self.switches) if self.switches else None)
+        if new_run:
+            data.update(info=self.info, scenarios=self.scenarios, driver=self.throttle is not None,
+                        scale=dict(kmh=C.X_MAX / C.V_MAX, ay_max=C.AY_MAX))
+        return data
+
+    def _stream(self):
+        run_id, last = None, 0
+        while True:
+            with self.changed:
+                self.changed.wait(1.0)
+                data = self._snapshot(run_id, last)
+                run_id, last = self.run_id, self.count
+            yield f"data: {json.dumps(data)}\n\n"
+
+    def _images(self, name):
+        shown = None
+        while True:
+            with self.changed:
+                self.changed.wait(1.0)
+                image = self.images[name]
+            if image is not None and image is not shown:
+                shown = image
+                yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + image + b"\r\n"
+
+    def _control(self, order):
+        """One button or key press from the page."""
+        if order.get("scenario") in [s["id"] for s in self.scenarios]:
+            with self.changed:
+                self.chosen = order["scenario"]
+                self.changed.notify_all()
+        if self.throttle and "throttle" in order:
+            self.throttle.set(order["throttle"])
+        if self.throttle and "key" in order:
+            self.throttle.key(order["key"])
+        for name in ("link", "dusk"):
+            if self.switches and name in order:
+                setattr(self.switches, name, bool(order[name]))
+
+    def _routes(self):
         app = Flask(__name__, static_folder=None)
 
-        @app.route("/")
-        def index():
-            return send_file(os.path.join(ROOT, "web", "index.html"))
+        @app.get("/")
+        def page():
+            return send_from_directory(WEB, "index.html")
 
-        @app.route("/meta")
-        def meta_():
-            return self.meta
+        @app.get("/<path:name>")
+        def asset(name):
+            return send_from_directory(WEB, name)
 
-        @app.route("/key", methods=["POST"])
-        def key():
-            k = (request.get_json(silent=True) or {}).get("key", "")
-            if k in ("w", "s", " "):
-                self.keys.append(k)
-            return {"ok": True}
-
-        @app.route("/stream")
+        @app.get("/stream")
         def stream():
-            def gen():
-                last = 0
-                while True:
-                    with self.cond:
-                        self.cond.wait(timeout=1.0)
-                        rows = [r for (q, r) in self.rows if q > last]
-                        last = self.seq
-                        payload = dict(rows=rows, events=self.events[-14:], lane=self.lane, status=self.status)
-                    yield f"data: {json.dumps(payload)}\n\n"
-                    if self.status != "running" and not rows:
-                        time.sleep(1.0)
-            return Response(gen(), mimetype="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+            return Response(self._stream(), mimetype="text/event-stream", headers={"Cache-Control": "no-cache"})
 
-        def mjpeg(name):
-            def gen():
-                last = None
-                while True:
-                    with self.cond:
-                        self.cond.wait(timeout=1.0)
-                        jpg = self.jpg[name]
-                    if jpg is not None and jpg is not last:
-                        last = jpg
-                        yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpg + b"\r\n"
-            return Response(gen(), mimetype="multipart/x-mixed-replace; boundary=frame")
+        @app.get("/<any(cam, roi, map):name>.mjpg")
+        def images(name):
+            return Response(self._images(name), mimetype="multipart/x-mixed-replace; boundary=frame")
 
-        app.add_url_rule("/cam.mjpg", "cam", lambda: mjpeg("cam"))
-        app.add_url_rule("/roi.mjpg", "roi", lambda: mjpeg("roi"))
-        app.add_url_rule("/map.mjpg", "map", lambda: mjpeg("map"))
-        self.server = make_server(host, port, app, threaded=True)
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
-        self.url = f"http://{host}:{port}"
-        print(f"web dashboard: {self.url}  (open it in a browser)")
-
-    # ------------------------------------------------------------------ called by the simulation loop
-    def push(self, frame, dets, row, tr, events=None, map_img=None):
-        from models.mtcnn import roi_from_frame
-        from sim.cnn_viz import draw_cnn, world_to_robot
-        from sim.overlay import draw
-        cam = draw(draw_cnn(frame, row), [], [], dets)
-        roi = roi_from_frame(frame)
-        roi = cv2.resize(roi, (roi.shape[1] * 3, roi.shape[0] * 3), interpolation=cv2.INTER_NEAREST)
-        enc = lambda im, q=80: cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, q])[1].tobytes()
-        # true lane ahead in the robot frame (comparison only)
-        s = float(row["s"])
-        ss = s + np.linspace(-0.3, 2.0, 24)
-        if not tr.periodic:
-            ss = np.clip(ss, 0, tr.length)
-        cen = np.asarray(tr.drive_point(ss))
-        psi = np.asarray(tr.heading(ss))
-        hw = np.asarray(tr.width_at(ss)) / 2
-        nrm = np.stack([-np.sin(psi), np.cos(psi)], 1)
-        to_r = lambda P: np.round(world_to_robot(P, row["x"], row["y"], row["theta"]), 4).tolist()
-        lane = dict(centre=to_r(cen), left=to_r(cen + nrm * hw[:, None]), right=to_r(cen - nrm * hw[:, None]))
-        clean = {k: _clean(row[k]) for k in KEYS if k in row}
-        with self.cond:
-            self.seq += 1
-            self.rows.append((self.seq, clean))
-            self.jpg["cam"], self.jpg["roi"] = enc(cam), enc(roi, 90)
-            if map_img is not None:
-                self.jpg["map"] = enc(map_img, 75)
-            self.lane = lane
-            if events is not None:
-                self.events = [[round(float(t), 2), e] for t, e in events[-30:]]
-            elif row.get("latch_event"):
-                self.events = (self.events + [[round(float(row["t"]), 2), e] for e in str(row["latch_event"]).split(" | ")])[-30:]
-            self.cond.notify_all()
-
-    def take_keys(self):
-        out = []
-        while self.keys:
-            out.append(self.keys.popleft())
-        return out
-
-    def finish(self, hold=True):
-        with self.cond:
-            self.status = "finished"
-            self.cond.notify_all()
-        if hold:
-            print(f"run finished: the dashboard stays up at {self.url}  (Ctrl+C to exit)")
+        @app.post("/control")
+        def control():
             try:
-                while True:
-                    time.sleep(1)
-            except KeyboardInterrupt:
-                pass
+                self._control(request.get_json())           # JSON only, so other web pages cannot post here
+            except (TypeError, ValueError, AttributeError):
+                return {"ok": False}, 400
+            return {"ok": True}
+        return app

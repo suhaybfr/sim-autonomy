@@ -205,13 +205,14 @@ the real dataset.
 ```
 sim-autonomy/
 ├── config.py            ALL the numbers (camera, robot, motors, limits, ...), each tagged with where it came from
-├── run.py               the autonomous closed loop (the main program)
+├── demo.py              the demo page: press a scenario, watch it drive
+├── run.py               the one control loop: see -> decide -> move -> log (the main program)
 ├── scripts/drive.py     driver mode: you control throttle, the CNN steers, rules are enforced
 ├── train.py             trains the multi-task CNN
 ├── experiments.py       runs the 297 experiment runs
 ├── report.py            makes results/report.html + figures from the runs
 ├── dashboard.py         the Rerun dashboard (recordings and live)
-├── webdash.py + web/    the live web dashboard (localhost:8050) and the results-dashboard template
+├── webdash.py + web/    the demo page (localhost:8050) and the results-dashboard template
 ├── sim/                 the simulated world
 │   ├── track.py           road shape, lanes, curvature, texture
 │   ├── roads.py           make_road(seed or "osm:...") – the one entry point for any road
@@ -656,8 +657,9 @@ km/h-style, 0–120. The robot **steers itself with the CNN** and **enforces the
 speed.
 
 **History (honest):** driver mode was written before the CNN existed, so at first the steering was a placeholder
-using the simulator's true path. This was labelled on screen. It was replaced by the real CNN later (`--steer cnn`,
-now the default). The old behaviour is still available as `--steer gt`, clearly labelled, for comparison.
+using the simulator's true path. This was labelled on screen. It was replaced by the real CNN later and the
+placeholder has since been removed. Driver mode is now literally the same loop as `run.py`, with your throttle in place of
+the CNN's speed.
 **Autonomous runs and all experiments always used the CNN.**
 
 ## 22. Hardware in the loop (the real Pi)
@@ -685,7 +687,7 @@ deadzone, lag and rpm to within 1–3%. **Not yet run on the real Pi.** That's t
 
 | Tool | How to open | What it's for |
 |---|---|---|
-| **Live web dashboard** | `--web` on `run.py` or `drive.py`, then http://127.0.0.1:8050 | Demos: camera with YOLO boxes and the CNN's path, tiles, steering dial, direction panel, 6 live charts, decision log |
+| **Demo page** | `python demo.py` (or `--web` on `run.py` / `drive.py`), then http://127.0.0.1:8050 | Demos: scenario buttons, plain-language reasons, driver throttle, cut-the-link and dusk switches; an engineering view with charts underneath |
 | **Rerun** | `--rerun_live` (live) or `--record x.rrd`, then `rerun x.rrd` | Scrubbable timeline of every signal; tabs Perception / Multi-task CNN / Supervisor / Vehicle / Map / Run info |
 | **Results dashboard** | open `results/dashboard.html` (works offline) | All experiment results, interactive |
 | **Report** | open `results/report.html` | All figures and tables |

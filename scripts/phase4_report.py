@@ -5,7 +5,6 @@ tracks vs real OSM roads, separately), and sigma_kappa calibration.
 """
 import json
 import os
-import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import matplotlib

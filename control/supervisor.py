@@ -1,14 +1,12 @@
-"""Supervisory speed controller + yaw modes (brief Phase 5, paper Eqs. 4-6).
+"""The supervisor: picks the speed and the turn rate. Plain arithmetic, no learning, so it can be checked by hand.
 
-  v_curv = sqrt(a_y,max / (|kappa_hat| + eps_kappa + k_sigma * sigma_kappa))      (k_sigma = 0 unless --uncert)
-  v_cmd  = min(v_nom_hat, v_sign, v_curv, v_max)  -> jerk-limited slew -> v_ref
-Yaw modes:
-  raw    : omega = clip(omega_hat)                       (the CNN's yaw rate, learned at NOMINAL speed)
-  scaled : omega = omega_hat * v_ref / max(v_nom_hat, 0.05)
-  curv   : omega = v_ref * (kappa_hat + K_HEAD * (kappa_pp_hat - kappa_hat)),  kappa_pp_hat = omega_hat / max(v_nom_hat, 0.05)
-           i.e. curvature feed-forward + a small correction taken from the CNN's own recovery steering (the CNN outputs no
-           heading/offset, so the correction is the part of its pure-pursuit curvature that is not road curvature).
-omega is forced to 0 while v_sign = 0 (paper).
+Speed      the SMALLEST of: what the CNN (or the human driver) wants, what the signs allow, what the bend allows, 1 m/s;
+           then smoothed so the car never jerks.
+Turn rate  the CNN learned turn rates at its own normal speed. Three ways to use that at another speed:
+             scaled (default)  same path, slower: omega_hat * v / v_nom_hat
+             raw               omega_hat unchanged (turns too tightly when a sign has slowed the car)
+             curv              follow the road curvature ahead, plus a small correction (turns in too early)
+           Always 0 while the rules say stop.
 """
 import math
 
@@ -17,8 +15,9 @@ import numpy as np
 import config as C
 from control.actuation import SlewLimiter
 
-K_HEAD = 0.5
-K_SIGMA = 1.0          # used when uncertainty is on (--uncert)
+K_HEAD = 0.5           # curv mode: weight of the correction
+K_SIGMA = 1.0          # --uncert: how much the CNN's own uncertainty tightens the bend limit
+V_NOM_MIN = 0.05       # m/s: avoids dividing by zero
 YAW_MODES = ("raw", "scaled", "curv")
 
 
@@ -31,23 +30,29 @@ class Supervisor:
     def reset_speed(self, v=0.0):
         self.slew.value, self.slew.accel = float(v), 0.0
 
-    def step(self, cnn, v_sign):
-        v_nom, w_hat, k_hat, sig = cnn["v_nom"], cnn["omega"], cnn["kappa"], cnn["sigma_kappa"]
-        v_curv = (math.sqrt(C.AY_MAX / (abs(k_hat) + C.EPS_KAPPA + self.k_sigma * sig)) if self.use_curv else math.inf)
-        cands = {"cnn_nominal": v_nom, "sign": v_sign, "curvature": v_curv, "vmax": C.V_MAX}
-        active = min(cands, key=cands.get)
-        v_cmd = cands[active]
-        v_ref = self.slew.step(v_cmd)
-        k_pp = w_hat / max(v_nom, 0.05)
+    def bend_limit(self, kappa, sigma):
+        """Fastest speed that keeps sideways acceleration v^2 * curvature below AY_MAX."""
+        if not self.use_curv:
+            return math.inf
+        return math.sqrt(C.AY_MAX / (abs(kappa) + C.EPS_KAPPA + self.k_sigma * sigma))
+
+    def turn_rate(self, omega_hat, v_nom, kappa, v):
+        path = omega_hat / max(v_nom, V_NOM_MIN)          # curvature of the path the CNN is steering
         if self.yaw == "raw":
-            omega = w_hat
+            omega = omega_hat
         elif self.yaw == "scaled":
-            omega = w_hat * v_ref / max(v_nom, 0.05)
+            omega = omega_hat * v / max(v_nom, V_NOM_MIN)
         else:
-            omega = v_ref * (k_hat + self.k_head * (k_pp - k_hat))
-        omega = float(np.clip(omega, -C.OMEGA_MAX, C.OMEGA_MAX))
-        if v_sign <= 1e-9:
-            omega = 0.0
-        return dict(v_nom_hat=v_nom, omega_hat=w_hat, kappa_hat=k_hat, sigma_kappa=sig, v_sign=v_sign, v_curv=v_curv,
-                    v_cmd=v_cmd, v_ref=v_ref, active=active, omega_cmd=omega, kappa_pp_hat=k_pp,
-                    consistency_resid=abs(w_hat - v_nom * k_hat))
+            omega = v * (kappa + self.k_head * (path - kappa))
+        return float(np.clip(omega, -C.OMEGA_MAX, C.OMEGA_MAX))
+
+    def step(self, cnn, v_sign, v_user=None):
+        """cnn: the network's outputs; v_user: the human's request in driver mode (replaces the CNN's speed)."""
+        v_nom, omega_hat, kappa, sigma = cnn["v_nom"], cnn["omega"], cnn["kappa"], cnn["sigma_kappa"]
+        wanted = {"cnn_nominal": v_nom} if v_user is None else {"driver": v_user}
+        limits = {**wanted, "sign": v_sign, "curvature": self.bend_limit(kappa, sigma), "vmax": C.V_MAX}
+        active = min(limits, key=limits.get)
+        v_ref = self.slew.step(limits[active])
+        omega = 0.0 if v_sign <= 1e-9 else self.turn_rate(omega_hat, v_nom, kappa, v_ref)
+        return dict(v_sign=v_sign, v_curv=limits["curvature"], v_cmd=limits[active], v_ref=v_ref, active=active,
+                    omega_cmd=omega, consistency_resid=abs(omega_hat - v_nom * kappa))

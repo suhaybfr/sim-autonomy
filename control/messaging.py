@@ -4,8 +4,6 @@ Each perception message captured at time t arrives at t + latency + jitter * U(-
 uses the newest message that has arrived (by capture time). If the newest message is older than WATCHDOG_S the watchdog
 zeroes the PWM (the Pi side's 300 ms rule, as in pi/hil_server.py).
 """
-import collections
-
 import numpy as np
 
 WATCHDOG_S = 0.3

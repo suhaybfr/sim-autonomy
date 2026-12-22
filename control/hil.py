@@ -36,6 +36,11 @@ class HilClient:
             self.miss += 1
             return dict(ok=False, error=type(e).__name__, rtt_ms=1000 * (time.perf_counter() - t0), rpm=None)
 
+    def columns(self, reply, direction):
+        """The Pi's reply as log columns."""
+        return dict(hil_ok=bool(reply.get("ok")), hil_rtt_ms=reply["rtt_ms"], hil_rpm=reply.get("rpm"),
+                    v_meas_L=rpm_to_wheel_speed(reply.get("rpm"), direction), hil_watchdog_trips=reply.get("watchdog_trips"))
+
     def stop(self):
         try:
             self.s.get(self.url + "/stop", timeout=1.0)
