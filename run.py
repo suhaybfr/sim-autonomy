@@ -27,6 +27,7 @@ import pandas as pd
 import config as C
 from control.actuation import command_wheels
 from control.gpio_actuator import MockGpioActuator
+from control.hil import turn_signal
 from control.messaging import DelayLine, Watchdog
 from control.regulatory import SignLatch
 from control.supervisor import YAW_MODES, Supervisor
@@ -116,7 +117,8 @@ def run(a, on_frame=None, throttle=None, switches=None, hil=None):
 
             # ---- 3. move (the motors get what the pins actually carry)
             duty_l, dir_l, duty_r, dir_r = pins.read()
-            reply = hil.send(duty_l, dir_l, step) if hil else None
+            turn = turn_signal(decision["v_ref"], decision["omega_cmd"]) if decision else 0.0
+            reply = hil.send(duty_l, dir_l, step, turn) if hil else None
             v_l, v_r, volts = car.drive(t, duty_l, dir_l, duty_r, dir_r)
 
             # ---- 4. log

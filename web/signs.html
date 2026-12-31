@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speed signs, live</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .view { aspect-ratio: 4 / 3; max-height: calc(100vh - 130px); margin: 0 auto; width: 100%; }
+  .view img { inset: 0; height: 100%; object-fit: contain; }
+  .view .idle { inset: 0; }
+  .status.lost { background: var(--stop); color: #fff; }
+  .statuses { display: flex; gap: 8px; }
+  .sign { display: flex; align-items: center; gap: 18px; }
+  .sign .limit { width: 116px; height: 116px; border-width: 14px; font-size: 40px; }
+  .sign strong { display: block; font-size: 20px; line-height: 1.25; }
+  .bar { position: relative; height: 16px; margin: 10px 0 4px; border-radius: 8px; background: var(--line); overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--go); transition: width .15s; }
+  .bar.held i { background: var(--stop); }
+  .buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+  ol { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+  li { display: flex; justify-content: space-between; padding: 4px 0; border-top: 1px solid var(--line); }
+  li:first-child { border: 0; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Speed signs, live</h1>
+    <p>The camera reads the sign. The motor on the Raspberry Pi obeys it.</p>
+  </div>
+  <div class="statuses"><span class="status" id="camera">camera</span><span class="status" id="pi">Raspberry Pi</span></div>
+</header>
+<main>
+  <div class="view">
+    <img id="live" alt="Live camera picture with the signs it has found">
+    <div class="idle" id="idle">Starting the camera</div>
+  </div>
+  <aside>
+    <section class="sign">
+      <div class="limit" id="limit">–</div>
+      <div><strong id="what">No sign read yet</strong><span class="hint" id="why">Hold a speed sign up to the camera</span></div>
+    </section>
+    <section>
+      <h2>Motor</h2>
+      <div class="versus"><div>You ask for<b id="asked">0</b></div><div id="real">Motor runs at<b id="speed">–</b></div></div>
+      <div class="bar" id="bar"><i></i></div>
+      <div class="buttons"><button data-key="s">Slower</button><button data-key="w">Faster</button><button data-key=" ">Stop</button></div>
+      <p class="hint">Or hold <kbd>W</kbd> and <kbd>S</kbd>. <kbd>Space</kbd> stops. 120 is full power.</p>
+    </section>
+    <section>
+      <h2>Signs read</h2>
+      <ol id="seen"></ol>
+      <button id="clear" style="margin-top:10px">Clear the limit</button>
+    </section>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let asked = 0;
+function show(s) {
+  asked = s.asked;
+  const speed = s.motor ? Math.round(s.motor.speed) : null, held = s.limit !== null && s.asked > s.limit;
+  $("idle").hidden = s.camera_ok;
+  $("camera").textContent = s.camera_ok ? `Camera ${s.fps} pictures/s` : "No camera picture";
+  $("camera").className = "status " + (s.camera_ok ? "live" : "lost");
+  $("pi").textContent = s.pi_ok ? "Raspberry Pi connected"
+    : s.wrong_program ? "Pi is running the simulation program: start main.py" : "Raspberry Pi not connected";
+  $("pi").className = "status " + (s.pi_ok ? "live" : "lost");
+  $("limit").textContent = s.limit ?? "–";
+  $("limit").classList.toggle("known", s.limit !== null);
+  $("what").textContent = s.limit === null ? "No sign read yet" : held ? `Held at ${s.limit}` : `Limit ${s.limit}`;
+  $("why").textContent = s.limit === null ? "Hold a speed sign up to the camera"
+    : held ? `You ask for ${s.asked}, the sign wins` : "You are within the limit";
+  $("asked").textContent = s.asked;
+  $("speed").textContent = speed ?? "–";
+  $("real").classList.toggle("overruled", held);
+  $("bar").classList.toggle("held", held);
+  $("bar").firstElementChild.style.width = (speed ?? 0) / 1.2 + "%";
+  $("seen").replaceChildren(...(s.seen.length ? s.seen : [["Nothing yet", ""]]).map(([t, v]) => {
+    const li = document.createElement("li"), b = document.createElement("b");
+    b.textContent = v; li.append(t, b); return li;
+  }));
+}
+const post = path => fetch(path, { method: "POST" }).then(r => r.json()).then(show).catch(() => {});
+function press(key) {
+  if (key === " ") asked = 0; else if (key === "w") asked += 5; else if (key === "s") asked -= 5; else return false;
+  asked = Math.max(0, Math.min(120, asked));
+  post("/ask?units=" + asked);
+  return true;
+}
+addEventListener("keydown", e => { if (!e.ctrlKey && !e.metaKey && press(e.key.toLowerCase())) e.preventDefault(); });
+document.querySelectorAll("[data-key]").forEach(b => b.onclick = () => { press(b.dataset.key); b.blur(); });
+$("clear").onclick = () => { post("/clear"); $("clear").blur(); };
+addEventListener("load", () => setTimeout(() => { $("live").src = "/camera"; }));      // after loading, as it never ends
+setInterval(() => fetch("/state").then(r => r.json()).then(show).catch(() => {
+  $("pi").textContent = "Program stopped"; $("pi").className = "status lost";
+}), 200);
+</script>
+</body>
+</html>

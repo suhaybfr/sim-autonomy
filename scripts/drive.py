@@ -16,7 +16,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import config as C
-from control.hil import DEFAULT_URL, HilClient
+from control.hil import DEFAULT_URL, HilStream
 from run import Options, common_options, run_and_show
 
 STEP_UNITS = 5   # one key press, as on the Pi
@@ -58,9 +58,13 @@ def main():
     if a.motor_calib:
         from control.motor_calib import load_calibration
         print("motor calibration:", load_calibration(a.motor_calib)["left"])
-    hil = HilClient(a.pi_url) if a.hil else None
+    hil = HilStream(a.pi_url) if a.hil else None
     if hil:
-        print("Pi:", hil.status())
+        try:
+            print("Pi:", hil.status())
+        except OSError:                                        # every `requests` connection error is an OSError
+            raise SystemExit(f"The motor program is not answering at {a.pi_url}.\n"
+                             "Start it on the Pi first (python3 hil_server.py), leave it open, then run this again.")
     try:
         run_and_show(a, "DRIVER", Throttle(a.throttle), hil)
     finally:

@@ -208,7 +208,7 @@ python run.py --track_seed 4 --web 8051
 
 (then open http://127.0.0.1:8051)
 
-Check that everything still works (should say `66 passed`):
+Check that everything still works (should say `passed`, with nothing failed):
 
 ```bash
 python -m pytest -q tests

@@ -98,3 +98,66 @@ def test_hil_server_stops_the_motor_when_killed():
     time.sleep(0.5)
     p.terminate()
     assert "MOTOR STOPPED" in p.communicate(timeout=5)[0]
+
+
+
+KEYBOARD_RUN = """
+import sys
+sys.path.insert(0, "pi/speed_control")
+sys.argv = ["main.py", "--no_camera"]
+from gpiozero import Device
+from gpiozero.pins.mock import MockFactory, MockPWMPin
+Device.pin_factory = MockFactory(pin_class=MockPWMPin)
+import main
+real_stop = main.SpeedControl.stop
+def stop(control):
+    before = control.pwm.value
+    real_stop(control)
+    with open(LOG, "a") as f:
+        f.write(f"{before:.2f} {control.pwm.value:.2f}")
+main.SpeedControl.stop = stop
+main.main()
+"""
+
+
+@pytest.mark.parametrize("ending", ["q", "hangup"])
+def test_keyboard_motor_test_always_stops_the_motor(ending, tmp_path):
+    """main.py --no_camera in a real terminal: W drives the motor; Q or a lost SSH connection stops it."""
+    import pty
+    log = tmp_path / "pwm.txt"
+    pid, terminal = pty.fork()
+    if pid == 0:
+        os.chdir(ROOT)
+        os.execv(sys.executable, [sys.executable, "-c", f"LOG = {str(log)!r}\n" + KEYBOARD_RUN])
+    seen = b""
+
+    def wait_for(text):
+        nonlocal seen
+        while text not in seen:
+            seen += os.read(terminal, 1024)
+    wait_for(b"Q quit")
+    os.write(terminal, b"w" * 12)               # 12 x 5 = 60 of 120
+    wait_for(b"asked 60")
+    if ending == "q":
+        os.write(terminal, b"q")
+        wait_for(b"Stopped.")
+    os.close(terminal)
+    os.waitpid(pid, 0)
+    assert log.exists(), "stop() never finished: the motor would still be running"
+    assert log.read_text().startswith("0.50 0.00")
+
+
+def test_laptop_page_drives_the_motor_and_silence_stops_it(pi):
+    import time
+    control, camera = pi("main").SpeedControl(), pi("camera")
+    camera.on_sync = control.sync
+    client = camera.app.test_client()
+    assert client.get("/sync?asked=120&limit=60").get_json() == dict(asked=120, limit=60, speed=60, power=0.5)
+    assert control.in1.value == 1
+    assert client.get("/sync?asked=nan&limit=60").status_code == 400 and client.get("/sync").status_code == 400
+    client.get("/sync?asked=0&limit=60")
+    assert control.in1.value == 0 and control.pwm.value == 0                # speed 0 switches the driver off as well
+    client.get("/sync?asked=120&limit=120")
+    time.sleep(1.4)
+    assert control.pwm.value == 0 and control.in1.value == 0 and control.asked == 0
+    assert client.get("/sync?asked=60&limit=120").get_json()["speed"] == 60    # and it can take over again

@@ -1,14 +1,16 @@
 """Camera stream and the /set_speed endpoint. One thread reads the camera; every viewer gets the same newest frame."""
+import logging
 import threading
 import time
 
 import cv2
-from flask import Flask, Response, request
+from flask import Flask, Response, jsonify, request
 
 import config
 
 app = Flask(__name__)
 on_speed_received = None
+on_sync = None
 new_frame = threading.Condition()
 newest = None                                  # latest JPEG
 
@@ -63,10 +65,21 @@ def set_speed():
     return f"Speed received: {value}.", 200
 
 
-def stream(callback):
-    """Start the camera and the web server in the background. callback(value) handles each new speed limit."""
-    global on_speed_received
-    on_speed_received = callback
-    threading.Thread(target=capture, daemon=True).start()
+@app.route("/sync")
+def sync():
+    """The laptop's page calls this 10 times a second with what it wants; the reply is what the motor really does."""
+    try:
+        return jsonify(on_sync(request.args.get("asked"), request.args.get("limit")))
+    except (TypeError, ValueError) as error:
+        return f"Rejected: {error}", 400
+
+
+def stream(callback, use_camera=True, sync_callback=None):
+    """Start the web server (and the camera) in the background. callback(value) handles each new speed limit."""
+    global on_speed_received, on_sync
+    on_speed_received, on_sync = callback, sync_callback
+    logging.getLogger("werkzeug").setLevel(logging.ERROR)      # no line per request between the speed messages
+    if use_camera:
+        threading.Thread(target=capture, daemon=True).start()
     threading.Thread(target=lambda: app.run(host="0.0.0.0", port=config.PORT, threaded=True), daemon=True).start()
-    print(f"\rStream started at http://{config.RASPBERRY_PI_IP}:{config.PORT}")
+    print(f"\rListening for speed limits on port {config.PORT}, {'streaming the webcam' if use_camera else 'no webcam'}")

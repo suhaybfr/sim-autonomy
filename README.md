@@ -1,6 +1,6 @@
 # sim-autonomy
 
-> **New here?** [`RUN.md`](RUN.md): copy-paste commands to run everything · [`DEMO.md`](DEMO.md): the demo script ·
+> **New computer?** [`NEW_DEVICE.txt`](NEW_DEVICE.txt): install and run, step by step · [`RUN.md`](RUN.md): copy-paste commands to run everything · [`DEMO.md`](DEMO.md): the demo script ·
 > [`EXPLAINED.md`](EXPLAINED.md): everything explained in plain language, plus evaluator Q&A.
 
 A software-in-the-loop simulator and research dashboard for the vision-based differential-drive robot

@@ -1,0 +1,15 @@
+# Everything except PyTorch, which is installed first (GPU or CPU version, see NEW_DEVICE.txt). Python 3.12.
+numpy==2.5.4
+opencv-python==5.1.0.95
+ultralytics==8.4.222
+rerun-sdk==0.44.0
+gpiozero==2.0.1.post3
+pandas==3.1.1
+matplotlib==3.11.2
+scipy==1.18.1
+pyyaml==6.0.4
+imageio-ffmpeg==0.8.2
+flask==3.1.2
+networkx==3.7
+requests==2.34.2
+pytest==9.2.0

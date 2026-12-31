@@ -1,4 +1,8 @@
-"""Runs on the laptop. Watches the Pi's video for speed-limit signs and sends each new limit to the Pi."""
+"""Runs on the laptop. Watches a camera for speed-limit signs and sends each new limit to the Pi.
+
+    python server.py --model ../../weights/yolo_signs_mix.pt               # the webcam on the Pi
+    python server.py --model ../../weights/yolo_signs_mix.pt --camera 0    # the laptop's own camera
+"""
 import argparse
 import re
 import threading
@@ -9,7 +13,6 @@ import requests
 
 import config
 
-PI_URL = f"http://{config.RASPBERRY_PI_IP}:{config.PORT}"
 MIN_CONFIDENCE = 0.5
 CONFIRM_FRAMES = 3                             # a sign must be seen this many frames in a row
 
@@ -51,32 +54,42 @@ class LimitSender:
     def __init__(self, send):
         self.send = send
         self.candidate, self.count, self.wanted, self.acknowledged = None, 0, None, None
+        self.failed = False
 
     def update(self, limit):
         self.count = self.count + 1 if limit == self.candidate else 1
         self.candidate = limit
         if limit is not None and self.count >= CONFIRM_FRAMES:
             self.wanted = limit
-        if self.wanted != self.acknowledged and self.send(self.wanted):
-            self.acknowledged = self.wanted
+        if self.wanted != self.acknowledged:
+            if self.send(self.wanted):
+                self.acknowledged, self.failed = self.wanted, False
+            elif not self.failed:
+                self.failed = True                             # say it once, but keep trying
+                print(f"The Pi did not take limit {self.wanted}. Is main.py running there? Still trying...")
 
 
-def send_to_pi(limit):
+def send_to_pi(pi_url, limit):
     try:
-        ok = requests.get(f"{PI_URL}/set_speed", params={"value": limit}, timeout=0.5).ok
-    except requests.RequestException as error:
-        print(f"Could not reach the Pi, will retry: {error}")
+        ok = requests.get(f"{pi_url}/set_speed", params={"value": limit}, timeout=0.5).ok
+    except requests.RequestException:
         return False
-    print(f"Limit {limit}: {'accepted' if ok else 'rejected'}")
+    if ok:
+        print(f"Limit {limit} is now on the Pi")
     return ok
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", default="model/traffic_sign_detector.pt")
-    model_path = ap.parse_args().model
+    ap.add_argument("--pi", default=config.RASPBERRY_PI_IP, help="address of the Pi")
+    ap.add_argument("--camera", type=int, help="use this camera of the laptop (0 = built in) instead of the Pi's")
+    a = ap.parse_args()
+    pi_url = f"http://{a.pi}:{config.PORT}"
     from ultralytics import YOLO
-    model, video, sender = YOLO(model_path, task="detect"), NewestFrame(PI_URL), LimitSender(send_to_pi)
+    model = YOLO(a.model, task="detect")
+    video = NewestFrame(pi_url if a.camera is None else a.camera)
+    sender = LimitSender(lambda limit: send_to_pi(pi_url, limit))
     while cv2.waitKey(1) & 0xFF != ord("q"):
         frame = video.take()
         if frame is None:
@@ -84,7 +97,11 @@ def main():
             continue
         result = model(frame, conf=MIN_CONFIDENCE, verbose=False)[0]
         sender.update(nearest_limit([(result.names[int(b.cls)], float(b.conf), float(b.xywh[0][3])) for b in result.boxes]))
-        cv2.imshow("Traffic signs (Q to quit)", result.plot())
+        picture = result.plot()
+        text = "No limit yet" if sender.acknowledged is None else f"Limit on the Pi: {sender.acknowledged}"
+        cv2.putText(picture, text, (10, 32), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 0), 5, cv2.LINE_AA)
+        cv2.putText(picture, text, (10, 32), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 2, cv2.LINE_AA)
+        cv2.imshow("Traffic signs (Q to quit)", picture)
     cv2.destroyAllWindows()
 
 

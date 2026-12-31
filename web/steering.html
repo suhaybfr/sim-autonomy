@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steering on a real road, live</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .stage { display: grid; gap: 14px; }
+  .view { aspect-ratio: 455 / 256; max-height: calc(100vh - 385px); width: 100%; }
+  .view img { inset: 0; height: 100%; object-fit: contain; }
+  .view .idle { inset: 0; }
+  .below { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; }
+  .key { position: absolute; left: 12px; bottom: 12px; display: grid; gap: 4px; padding: 8px 12px; border-radius: 8px; background: rgba(14, 22, 30, .8); color: #fff; font-size: 14px; }
+  .key .c-green { --c: #3cbe5a; }
+  .key span::before { content: ""; display: inline-block; width: 18px; height: 8px; margin-right: 8px; border-radius: 2px; background: var(--c); }
+  .card { background: var(--card); border-radius: 10px; padding: 16px; }
+  .dial { display: block; width: 100%; }
+  .dial text { font-size: 11px; fill: var(--soft); text-anchor: middle; }
+  .angle { text-align: center; line-height: 1.1; }
+  .angle b { display: block; font-size: 40px; font-variant-numeric: tabular-nums; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; font-size: 14px; color: var(--soft); }
+  .pair b { display: block; font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .pair span::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+  .strip { width: 100%; border-radius: 6px; display: block; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Steering on a real road, live</h1>
+    <p>The network looks at each picture and predicts the steering wheel angle. It has never seen this clip.</p>
+  </div>
+  <span class="status" id="status">connecting</span>
+</header>
+<main>
+  <div class="stage">
+    <div class="view">
+      <img id="road" alt="Dashcam video of a real road">
+      <div class="key"><span class="c-blue">Turn predicted by the network</span><span class="c-green">Turn taken by the real driver</span></div>
+      <div class="idle" id="idle">Starting the video</div>
+    </div>
+    <div class="below">
+    <figure class="card">
+      <figcaption>Steering angle, last 20 seconds <small>degrees at the steering wheel, up = right</small></figcaption>
+      <canvas id="chart" height="140"></canvas>
+      <div class="legend"><span class="c-blue">Network's prediction</span><span class="c-green">Real driver</span></div>
+    </figure>
+    <figure class="card">
+      <figcaption>Turn from above <small>next 40 m</small></figcaption>
+      <canvas id="above" height="140"></canvas>
+      <div class="legend"><span class="c-blue">Predicted turn</span><span class="c-green">Actual turn</span></div>
+    </figure>
+    </div>
+  </div>
+  <aside>
+    <section>
+      <h2>Predicted steering angle</h2>
+      <svg class="dial" viewBox="0 -4 300 166" role="img" aria-label="Steering dial: blue needle network, green needle real driver">
+        <path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="var(--line)" stroke-width="12"/>
+        <g id="ticks"></g>
+        <line id="driver" x1="150" y1="150" x2="150" y2="48" stroke="var(--green)" stroke-width="4" stroke-linecap="round"/>
+        <line id="network" x1="150" y1="150" x2="150" y2="34" stroke="var(--blue)" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="150" cy="150" r="7" fill="var(--ink)"/>
+      </svg>
+      <div class="angle"><b id="big">–</b></div>
+      <div class="pair"><div><span class="c-blue">Network</span><b id="predicted">–</b></div><div><span class="c-green">Real driver</span><b id="real">–</b></div></div>
+    </section>
+    <section>
+      <h2>What the network sees</h2>
+      <img class="strip pixels" id="strip" alt="Road strip given to the network, 200 by 66 pixels">
+      <table>
+        <tr><td>Thinking time per picture</td><td id="ms">–</td></tr>
+        <tr><td>Right direction in bends, so far</td><td id="bends">–</td></tr>
+        <tr><td>Average error, whole clip</td><td id="error">–</td></tr>
+        <tr><td>Same, if it always drove straight</td><td id="straight">–</td></tr>
+      </table>
+    </section>
+    <div class="buttons"><button id="pause">Pause</button><button id="restart">Start again</button></div>
+  </aside>
+</main>
+<footer>Video and recorded angles: S. Chen, driving-datasets (MIT licence), California. The network was trained on other parts of the same
+  recording. The two turns are drawn with
+  the same approximate camera geometry (sideways 3 times wider in the view from above). It only predicts here; it does not steer a real car.</footer>
+<script src="charts.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const FULL = 40;                                                // degrees at the ends of the dial
+const turn = v => Math.max(-FULL, Math.min(FULL, v)) / FULL * 90;
+const words = v => { const n = Math.round(Math.abs(v)); return n < 1 ? "straight" : `${n}° ${v > 0 ? "right" : "left"}`; };
+for (let v = -FULL; v <= FULL; v += 10) {
+  const a = turn(v) * Math.PI / 180, at = r => [150 + r * Math.sin(a), 150 - r * Math.cos(a)];
+  const [x1, y1] = at(114), [x2, y2] = at(126), [x, y] = at(138);
+  $("ticks").insertAdjacentHTML("beforeend", `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--soft)"/><text x="${x}" y="${y + 4}">${Math.abs(v)}</text>`);
+}
+const chart = { canvas: $("chart"), range: [-FULL, FULL], lines: [["", "green", r => r.real], ["", "blue", r => r.predicted]] };
+const BEND_PER_DEG = Math.PI / 180 / (15.3 * 2.7);              // as in real_steering.py
+function drawAbove(r) {
+  const [ctx, width, height] = sharpContext($("above")), up = (height - 26) / 40, side = 3 * up;        // sideways drawn 3 times wider
+  const y = d => height - 18 - d * up;
+  ctx.font = "12px sans-serif"; ctx.fillStyle = colour("soft"); ctx.strokeStyle = colour("line");
+  for (const d of [0, 20, 40]) { ctx.beginPath(); ctx.moveTo(36, y(d)); ctx.lineTo(width, y(d)); ctx.stroke(); ctx.fillText(d + " m", 0, y(d) + 4); }
+  for (const [degrees, c, thick] of [[r.predicted, "blue", 7], [r.real, "green", 3]]) {
+    ctx.strokeStyle = colour(c); ctx.lineWidth = thick; ctx.lineCap = "round"; ctx.beginPath();
+    for (let d = 0; d <= 40; d++) ctx.lineTo(18 + width / 2 + side * degrees * BEND_PER_DEG * d * d / 2, y(d));
+    ctx.stroke();
+  }
+  ctx.fillStyle = colour("ink"); ctx.beginPath(); ctx.moveTo(18 + width / 2, y(0) - 8);
+  ctx.lineTo(10 + width / 2, y(0) + 10); ctx.lineTo(26 + width / 2, y(0) + 10); ctx.fill();
+}
+let rows = [];
+const stream = new EventSource("/stream");
+stream.onmessage = message => {
+  const d = JSON.parse(message.data);
+  if (d.first) rows = [];
+  rows.push(...d.rows);
+  $("pause").textContent = d.playing ? "Pause" : "Play";
+  $("error").textContent = `${d.test.mean_error_deg.toFixed(1)}°`;
+  $("straight").textContent = `${d.test.always_straight_error_deg.toFixed(1)}°`;
+  const r = rows.at(-1);
+  if (!r) return;
+  rows = rows.filter(row => row.t > r.t - WINDOW);
+  for (const name of ["road", "strip"]) if (!$(name).getAttribute("src")) $(name).src = `/${name}.mjpg`;
+  $("idle").hidden = true;
+  $("status").textContent = d.playing ? `Live, ${Math.floor(r.t)} of ${Math.round(d.seconds)} s` : "Paused";
+  $("status").classList.toggle("live", d.playing);
+  $("network").setAttribute("transform", `rotate(${turn(r.predicted)} 150 150)`);
+  $("driver").setAttribute("transform", `rotate(${turn(r.real)} 150 150)`);
+  $("big").textContent = $("predicted").textContent = words(r.predicted);
+  $("real").textContent = words(r.real);
+  $("ms").textContent = `${r.ms.toFixed(1)} ms`;
+  $("bends").textContent = r.bends ? `${Math.round(100 * r.right / r.bends)}%` : "no bend yet";
+  drawChart(chart, rows); drawAbove(r);
+};
+stream.onerror = () => { $("status").textContent = "Program stopped"; $("status").classList.remove("live"); };
+const post = path => fetch(path, { method: "POST" }).catch(() => {});
+$("pause").onclick = () => { post("/pause"); $("pause").blur(); };
+$("restart").onclick = () => { post("/restart"); $("restart").blur(); };
+addEventListener("keydown", e => { if (e.key === " " && !e.target.closest("button")) { e.preventDefault(); post("/pause"); } });
+</script>
+</body>
+</html>

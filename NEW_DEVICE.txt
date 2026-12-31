@@ -1,0 +1,155 @@
+HOW TO RUN THIS PROJECT ON A NEW COMPUTER
+=========================================
+
+Tested on Ubuntu Linux with an NVIDIA graphics card. You need internet for
+steps 1 to 3 and about 10 GB of free disk space.
+
+  PART A  Set up the laptop          (once)
+  PART B  Run the demos              (no Raspberry Pi needed)
+  PART C  Set up the Raspberry Pi    (once, only for the real motor)
+  PART D  Run the demos with the Pi
+
+
+PART A: SET UP THE LAPTOP
+-------------------------
+Open a terminal (Ctrl + Alt + T) and paste one block at a time.
+
+1. Install the tools:
+
+sudo apt update && sudo apt install -y git curl
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+   Close the terminal and open a new one.
+
+2. Download the project (the trained networks are included):
+
+git clone https://github.com/suhaybfr/sim-autonomy.git
+cd sim-autonomy
+uv venv --python 3.12 .venv
+source .venv/bin/activate
+
+3. Install PyTorch. Use ONE of these two:
+
+   With an NVIDIA graphics card:
+
+uv pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
+
+   Without one (works, but slower):
+
+uv pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cpu
+
+   Then everything else:
+
+uv pip install -r requirements.txt
+
+4. Check that it works (about 20 seconds). The last line must say "passed" and
+   not "failed". A few "skipped" are normal.
+
+python -m pytest -q tests
+
+
+PART B: RUN THE DEMOS (LAPTOP ONLY)
+-----------------------------------
+In every new terminal, first go to the folder and switch the environment on:
+
+cd ~/sim-autonomy && source .venv/bin/activate
+
+Stop any demo with Ctrl + C.
+
+SIMULATION, you set the speed. Open http://127.0.0.1:8050 , click the page.
+Keys: W faster, S slower, Space stop.
+
+python scripts/drive.py --seed 13 --web --headless
+
+SIMULATION, buttons for everything. Open http://127.0.0.1:8050
+
+python demo.py
+
+SPEED SIGNS with the camera. Open http://127.0.0.1:8051 and hold a round speed
+sign up to the camera (a picture on a phone is fine). Needs a webcam.
+
+python signs_demo.py
+
+   Wrong camera? Add --camera 1
+
+STEERING ON A REAL ROAD. Open http://127.0.0.1:8052
+
+python steering_demo.py
+
+   This one needs the road pictures (268 MB), which are not on GitHub. Copy the
+   folder  data/real_road  from the old laptop into  sim-autonomy/data/  with a
+   USB stick. Without them, play the saved video instead:
+
+xdg-open results/real_steering/steering_demo.mp4
+
+
+PART C: SET UP THE RASPBERRY PI
+-------------------------------
+Needs Raspberry Pi OS with SSH switched on. Below, change
+  PI_USER     to the user name on the Pi
+  PI_ADDRESS  to its address
+
+1. Connect the Pi to the laptop with an ethernet cable. On the laptop open
+   Settings > Network > Wired > gear icon > IPv4 > "Shared to other computers"
+   > Apply, then unplug the cable and plug it in again. Wait 1 minute.
+   (Or put both on the same Wi-Fi.)
+
+2. Find the Pi's address. On the cable it starts with 10.42.0.
+
+ip neigh
+
+3. Install the programs on the Pi. The Pi needs internet here; with the cable
+   it uses the laptop's.
+
+ssh -t PI_USER@PI_ADDRESS 'sudo apt update && sudo apt install -y python3-opencv python3-flask python3-gpiozero python3-lgpio'
+
+4. Copy our code to the Pi (from the sim-autonomy folder on the laptop):
+
+scp -r pi/speed_control pi/hil_server.py pi/hard_pwm.py PI_USER@PI_ADDRESS:
+
+5. Wire it with everything unplugged:
+
+   L298N ENA -> Pi pin 32      L298N 5V  -> Pi pin 2
+   L298N IN1 -> Pi pin 11      L298N GND -> Pi pin 6 and battery -
+   L298N IN2 -> Pi pin 13      L298N 12V -> battery + (6 V or less)
+   OUT1, OUT2 -> DC motor      ENA and 5V-enable jumpers OFF
+   Servo: orange -> Pi pin 22, red -> Pi pin 4, brown -> Pi pin 9
+
+
+PART D: RUN THE DEMOS WITH THE PI
+---------------------------------
+Run only one demo at a time. Start the Pi first, then the laptop.
+
+SPEED SIGNS
+  Terminal 1 (Pi), wait for "W faster, S slower":
+
+ssh -t PI_USER@PI_ADDRESS 'cd speed_control && python3 main.py --no_camera'
+
+  Terminal 2 (laptop), then open http://127.0.0.1:8051
+
+python signs_demo.py --pi PI_ADDRESS
+
+SIMULATION
+  Terminal 1 (Pi), wait for "Running on":
+
+ssh -t PI_USER@PI_ADDRESS 'python3 hil_server.py --servo_pin 25'
+
+  Terminal 2 (laptop), then open http://127.0.0.1:8050
+
+python scripts/drive.py --seed 13 --web --headless --hil left --pi_url http://PI_ADDRESS:5000
+
+To stop: Ctrl + C on the laptop first, then Ctrl + C on the Pi (Q for speed signs).
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+"No module named ..."          The environment is off. Run: source .venv/bin/activate
+"uv: command not found"        Close the terminal and open a new one.
+"Address already in use"       An old demo is still running. Stop it with Ctrl + C.
+"Raspberry Pi not connected"   Terminal 1 is not running, or PI_ADDRESS is wrong.
+"GPIO busy"                    The other demo is still running on the Pi. Stop it.
+Wheel runs at full speed, or the arrow stops moving
+                               Stop Terminal 1. If the wheel still turns, disconnect
+                               the motor battery. Then start both again.
+
+More: RUN.md (all commands) and EXPLAINED.md (how it works).

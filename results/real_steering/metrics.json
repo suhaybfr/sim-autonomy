@@ -1,0 +1,17 @@
+{
+ "validation": {
+  "pictures": 400,
+  "match": 0.833,
+  "mean_error_deg": 11.16,
+  "always_straight_error_deg": 21.67,
+  "right_direction_in_bends_pct": 94.3,
+  "epoch": 39
+ },
+ "demo_clip": {
+  "pictures": 2100,
+  "match": 0.797,
+  "mean_error_deg": 4.78,
+  "always_straight_error_deg": 8.7,
+  "right_direction_in_bends_pct": 93.9
+ }
+}
